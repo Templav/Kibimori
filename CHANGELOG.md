@@ -1,17 +1,20 @@
 # Changelog
 
-All notable changes to **Kibimori** are recorded here.
+All notable changes to **Kibimori** are recorded in this file.
 
-## [pre-alpha-0.5.2] - 2026-12-10
+## [0.5.2-pre-alpha.2] (`pre-alpha-0.5.2`) — 2026-12-10
+
+### Added
+- **Local Save File Export (`downloadSaveFile`):** Added `downloadSaveFile(state, customFilename)` in `js/core/state.js` so players can export a local `.json` save snapshot without a backend.
+- **Consolidated Logs & Docs:** Created `logs/` (`logs/devlog.md`, `logs/error-log.md`) and updated `README.md`, `roadmap.md`, and `changelog.md`.
 
 ### Changed
-- **Backend Archiving:** Moved backend, account, auth, profile modal, and trade modules into `_archive/future-backend/` so the `pre-alpha-0.5.2` build runs as a self-contained static front-end.
-- **Backend-Pending UI Gating:** Added `js/ui/backendPendingModal.js` and `.backend-pending-btn` styling/handlers for `Sign In`, `Sign Up`, `Report Bug / Feedback`, `Gift / Trade`, and `Profile & Friends`.
-- **Gesture-Gated AudioContext:** Updated `js/core/audio.js` to defer `AudioContext` creation and resumption until after a user gesture (`pointerdown` or `keydown`), preventing pre-gesture autoplay warnings.
-- **Static Module Compatibility:** Kept `"type": "module"` in `package.json` for Node ESM checks and replaced archived account/profile/trade calls in `js/main.js`, `js/core/state.js`, `js/ui/mainMenu.js`, and `js/ui/inputBindings.js` with safe guest/pending fallbacks.
+- **Merged `pre-alpha-0.5.2` into `main`:** Promoted all `pre-alpha-0.5.2` stabilization changes onto `main` and removed the temporary `pre-alpha-0.5.2` branch locally and on `origin`.
+- **Backend Archiving & Pending Modal Gating:** Isolated unready backend, auth, account slot, profile/friends, and trade modules under `_archive/future-backend/` and routed `Sign In`, `Sign Up`, `Report Bug / Feedback`, `Gift / Trade`, and `Profile & Friends` through `js/ui/backendPendingModal.js`.
+- **Gesture-Gated `AudioContext`:** Deferred `AudioContext` initialization and resumption in `js/core/audio.js` until after a user gesture (`pointerdown` or `keydown`).
 
 ### Fixed
-- Fixed `Uncaught ReferenceError: getCurrentUser is not defined` in `js/main.js` and `js/core/state.js` (`getActiveSaveKey` -> `loadGame`).
-- Fixed `Uncaught ReferenceError: setupProfileModal is not defined` and `Uncaught TypeError: null is not a function` in `js/main.js`.
-- Fixed syntax and brace/template errors in `js/main.js` and `js/ui/mainMenu.js` (restoring missing closing braces on `loadSavedFeedback`, `getFeedbackAntiSpamState`, `recordFeedbackAntiSpam`, and `updateRoomBadge`, repairing the `account-strip` block, and removing stray tokens).
-- Verified all 61 ES modules, named imports/exports, manifest JSON, and HTTP 200 at `http://localhost:5500` via `node .\scripts\smoke-check.mjs`.
+- Resolved `ReferenceError: getCurrentUser is not defined` in `js/main.js` and `js/core/state.js`.
+- Resolved `ReferenceError: setupProfileModal is not defined` and `TypeError: null is not a function` in `js/main.js`.
+- Resolved `ReferenceError: CREDITS_DATA is not defined`, `showBackendPendingModal is not defined`, and `playUiClick is not defined` in `js/ui/mainMenu.js` and repaired brace closures and stray tokens.
+- Verified all 61 ES modules, named exports/imports, manifest JSON, and HTTP 200 at `http://localhost:5500` via `node .\scripts\smoke-check.mjs`.

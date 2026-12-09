@@ -1,53 +1,35 @@
-# Kibimori Error Log - `pre-alpha-0.5.2` Cutover
+# Kibimori Error Log — `pre-alpha-0.5.2`
 
 **Date:** 2026-12-10  
 **Environment:** Windows PowerShell, Node.js `v24.21.0`, local static server at `http://localhost:5500`
 
 ---
 
-## Error Records
+## Resolved Issues
 
 ### ERR-001: `Uncaught ReferenceError: getCurrentUser is not defined` (`main.js:72:17`)
-- **Context:** Browser startup after moving `accountManager.js` to `_archive/future-backend/`.
-- **Cause:** Leftover `getCurrentUser()` call in `js/main.js`.
-- **Fix:** Replaced `getCurrentUser()` references in `js/main.js` with `null` / guest fallbacks.
+- **Fix:** Replaced `getCurrentUser()` calls in `js/main.js` with safe guest/null fallbacks after archiving `accountManager.js`.
 
-### ERR-002: PowerShell `Select-Object -Index` Conversion Error
-- **Context:** Inspecting line slice in `js/main.js`.
-- **Cause:** Passed `65..78` instead of `@(65..77)` to `-Index`.
-- **Fix:** Used `@(65..77)` array indexing.
+### ERR-002: PowerShell `Select-Object -Index` Range Argument Error
+- **Fix:** Passed `@(65..77)` instead of `65..78` to `-Index`.
 
 ### ERR-003: `Uncaught ReferenceError: getCurrentUser is not defined` (`state.js:14:14` via `loadGame` at `state.js:150:15`)
-- **Context:** Game state load during startup.
-- **Cause:** `getActiveSaveKey` in `js/core/state.js` still referenced `getCurrentUser`.
-- **Fix:** Updated `getActiveSaveKey` and `getCurrentUser` expressions in `js/core/state.js` to default to `GUEST_SAVE_KEY`.
+- **Fix:** Updated `getActiveSaveKey` and `getCurrentUser` references in `js/core/state.js` to fall back cleanly to the guest save key.
 
 ### ERR-004: `AudioContext` Autoplay Warning (`audio.js:198`)
-- **Context:** Page load before any user interaction.
-- **Cause:** Browser blocked starting/resuming `AudioContext` prior to a user gesture.
-- **Fix:** Deferred `AudioContext` creation/resumption in `js/core/audio.js` until `pointerdown` or `keydown`. *(Any `player.ts` warning comes from a browser extension, not Kibimori.)*
+- **Fix:** Gated `AudioContext` initialization and `.resume()` in `js/core/audio.js` behind `pointerdown` / `keydown`. *(Any `player.ts` message in DevTools originates from a browser extension, not Kibimori.)*
 
-### ERR-005: `Uncaught ReferenceError: setupProfileModal is not defined` (`main.js:387:22`)
-- **Context:** Initializing UI modals in `js/main.js` after archiving `profileModal.js`.
-- **Cause:** Unremoved/unstubbed `setupProfileModal(...)` call.
-- **Fix:** Stubbed `setupProfileModal` to route to `showBackendPendingModal`.
+### ERR-005 & ERR-006: `ReferenceError: setupProfileModal is not defined` & `TypeError: null is not a function` (`main.js:387`)
+- **Fix:** Restored clean `js/main.js` from Git history and replaced `setupProfileModal` cleanly with a safe stub.
 
-### ERR-006: `Uncaught TypeError: null is not a function` (`main.js:387:26`)
-- **Context:** Immediately after replacing `setupProfileModal` with `null`.
-- **Cause:** Token replacement left `null(...)` callable syntax.
-- **Fix:** Restored clean `js/main.js` from Git and removed/stubbed `setupProfileModal` cleanly.
+### ERR-007: `SyntaxError`s in `js/main.js` During Multi-Pass Edits
+- **Fix:** Restored clean `js/main.js` from commit `161ceb7`, applied targeted patches, and verified via ESM checks and `scripts/smoke-check.mjs`.
 
-### ERR-007: `SyntaxError`s in `js/main.js` (`Unexpected token 'null'`, `':'`, `')'`)
-- **Context:** Running `node .\scripts\smoke-check.mjs`.
-- **Cause:** Regex replacements left stray `null`, `:`, or `)` tokens; direct `node --check js/main.js` on `.js` without module flag also showed `Cannot use import statement outside a module`.
-- **Fix:** Restored `js/main.js` from Git history, applied clean patches, and verified with `.mjs` syntax checks and `smoke-check.mjs`.
+### ERR-008: `SyntaxError`s in `js/ui/mainMenu.js`
+- **Fix:** Restored missing closing braces on helper functions, fixed `account-strip` markup, removed stray tokens, and verified with `smoke-check.mjs`.
 
-### ERR-008: `SyntaxError`s in `js/ui/mainMenu.js` (`Illegal return statement`, `Unexpected token '}'`, `Missing } in template expression`, `Unexpected token ')'`, `Unexpected end of input`)
-- **Context:** Running `node .\scripts\smoke-check.mjs`.
-- **Cause:** Earlier edits removed closing braces on helper functions (`loadSavedFeedback`, `getFeedbackAntiSpamState`, `recordFeedbackAntiSpam`, `updateRoomBadge`), left an unclosed template expression in `account-strip`, and left stray `};` / `)` lines.
-- **Fix:** Restored missing braces, repaired `account-strip`, and removed stray closing tokens.
+### ERR-009: Missing `logs` Directory on `Get-ChildItem .\logs`
+- **Fix:** Created `logs` with `New-Item -ItemType Directory -Path $logsDir -Force` before moving or listing files.
 
-### ERR-009: PowerShell Quote Parsing in Inline `node -e` & Missing `logs` Folder Check
-- **Context:** Running inline JS containing escaped HTML quotes in PowerShell, and running `Get-ChildItem .\logs` before `logs` existed.
-- **Cause:** PowerShell quote escaping in inline strings and running `Get-ChildItem .\logs` on a non-existent directory.
-- **Fix:** Used single-quoted PowerShell here-strings (`@' ... '@`) and created `logs` before listing or moving log files.
+### ERR-010 & ERR-011: Missing Top-Level Imports in `js/ui/mainMenu.js` (`CREDITS_DATA`, `showBackendPendingModal`, `playUiClick`)
+- **Fix:** Restored top-level imports for `CREDITS_DATA`, `showBackendPendingModal`, and `UI_SFX_PACKS` / `applyAudioSettings` / `playUiClick`.

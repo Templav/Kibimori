@@ -1,32 +1,38 @@
 # Kibimori
 
-2D hand-drawn island sandbox built with vanilla ES modules, Canvas2D, localStorage, and IndexedDB.
+**Default Branch:** `main` (Includes `pre-alpha-0.5.2` Static Front-End & Backend Gating)  
+**Local Server:** `http://localhost:5500`  
+**Last Updated:** 2026-12-10
 
-## Build Status
+---
 
-- Version: pre-alpha-0.5.2 (not published yet)
-- Backend: server/index.js is staged locally for future use and is not published.
+## Overview
 
-## Screenshots
+Kibimori is a multiplayer ES-module web game combining cozy life-sim and town/farm routines with mini-games, player-drawn companions interpreted via AI, real-time day and season progression, co-op rooms, and trade/auction mechanics, paired with hand-drawn art and custom audio/SFX.
 
-> **[placeholder image]** — Central Hub & Zones
+`main` now carries the latest `pre-alpha-0.5.2` static front-end build: unready backend, account, authentication, profile/friends, and trade/parcel modules remain isolated under `_archive/future-backend/`, backend-dependent UI controls open a closable pending modal via `backendPendingModal.js`, `AudioContext` waits for a user gesture in `js/core/audio.js`, and players can export their save state locally via `downloadSaveFile()`.
 
-> **[placeholder image]** — Pet Creator & Freeform Skeleton Studio
+---
 
-> **[placeholder image]** — Arenas, Sports, Gauntlet & Casino
+## Quick Start
 
-> **[placeholder image]** — Profile, Trophies, Save Slots & Friends
+1. Open a terminal in `C:\Projects\Kibimori`.
+2. Start the static server on port `5500`:
+   python -m http.server 5500
+3. Open `http://localhost:5500` in your browser.
+4. Run the smoke gate:
+   node .\scripts\smoke-check.mjs
 
-## Features
+---
 
-- Accounts & Profile: Sign up with recovery email, username (#4-char tag), and password; confirm with the early playtester token; manage character details, OG badge, trophies, 5 save slots, friends/invites, or delete account.
-- World & Progression: 2400x1600 hub with 13 maps, Back/Forward navigation, 8 skills, class tree, and Community Build Board.
-- Modes & Economy: Derby racing, Friendly Fighter Dojo, Sports, Crown Gauntlet, Starlight Casino, Marketplace, Auction House, and Gifting/Trading.
-- Menu & Tools: Video/Audio/Keybind settings, quick starter guide, and rate-limited Bug / Feedback reporting.
+## Repository Layout
 
-## Docs
-
-- Architecture: docs/ARCHITECTURE.md
-- Dev & Issue Log: docs/PLAYTEST_LOG.md
-- Changelog: CHANGELOG.md
-- Roadmap: ROADMAP.md
+- `index.html` — Entry markup, HUD/menu mounts, and gated backend triggers (`.backend-pending-btn`).
+- `js/main.js` — Application lifecycle, world/clock/camera/audio setup, multiplayer session wiring, and main menu setup.
+- `js/core/` — Core state (`state.js` with `downloadSaveFile`), audio (`audio.js` with gesture-gated `AudioContext`), camera, clock, settings, credits data, and rigs.
+- `js/ui/` — Main menu (`mainMenu.js`), input bindings (`inputBindings.js`), and `backendPendingModal.js`.
+- `js/coop/` & `js/economy/` — Multiplayer room session logic and auction house mechanics.
+- `_archive/future-backend/` — Archived server, auth, account slot, profile/friends, and trading modules for later backend phases.
+- `scripts/smoke-check.mjs` — Validates all 61 ES modules, named exports/imports, manifest JSON, and HTTP 200 at `http://localhost:5500`.
+- `logs/` — Consolidated development log (`logs/devlog.md`), error log (`logs/error-log.md`), and session log files.
+- `roadmap.md` & `changelog.md` — Long-term development roadmap and release changelog.
