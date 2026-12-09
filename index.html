@@ -16,10 +16,10 @@
       <div class="main-menu-card" id="menuPanelBody"></div>
     </div>
 
-    <!-- TOP FLOATING HUD -->
+    <!-- TOP FLOATING HUD (CLEAN FOLDER GROUPS) -->
     <header class="top-hud">
       <div class="hud-cluster">
-        <button id="btnOpenMainMenu" title="Main Menu, Multiplayer, Settings & Credits">☰ Menu</button>
+        <button id="btnOpenMainMenu" title="Main Menu, Account, Settings & Feedback">☰ Menu</button>
         <div class="map-nav-pill">
           <button class="tiny-btn" id="btnMapBack" title="Previous Map">←</button>
           <button class="tiny-btn" id="btnMapForward" title="Next Map">→</button>
@@ -31,20 +31,41 @@
       </div>
 
       <div class="hud-cluster">
-        <button class="secondary" id="btnOpenProg">🏆 Skills &amp; Town</button>
-        <button id="btnOpenMarket">🛒 Market</button>
-        <button id="btnOpenAuction">🔨 Auction</button>
-        <button class="teal" id="btnOpenRace">🏁 Derby</button>
-        <button class="primary" id="btnOpenDojo">🥊 Dojo</button>
-        <button id="btnOpenSports">⚽ Sports</button>
-        <button id="btnOpenCourse">🏃 Gauntlet</button>
-        <button class="secondary" id="btnOpenCasino">🎰 Casino</button>
-        <button id="btnSleepVote" title="Available at Night (19:30) — fast-forwards when all players sleep">🌙 Sleep (0/1)</button>
-        <button class="secondary" id="btnOpenCreator">🎨 Create / Draw</button>
-        <button id="btnAddPet">+ Pet (25c)</button>
+        <details class="hud-folder">
+          <summary class="hud-folder-btn">📁 Town &amp; Growth</summary>
+          <div class="hud-folder-menu">
+            <button id="btnOpenProg">🏆 Skills &amp; Town</button>
+            <button id="btnOpenMarket">🛒 Market</button>
+            <button id="btnOpenAuction">🔨 Auction</button>
+            <button id="btnOpenTrade">🎁 Gift / Trade</button>
+            <button id="btnSleepVote">🌙 Sleep (0/1)</button>
+          </div>
+        </details>
+
+        <details class="hud-folder">
+          <summary class="hud-folder-btn">📁 Play &amp; Arenas</summary>
+          <div class="hud-folder-menu">
+            <button id="btnOpenRace">🏁 Derby Race</button>
+            <button id="btnOpenDojo">🥊 Sparring Dojo</button>
+            <button id="btnOpenSports">⚽ Sports</button>
+            <button id="btnOpenCourse">🏃 Gauntlet</button>
+            <button id="btnOpenCasino">🎰 Casino</button>
+          </div>
+        </details>
+
+        <details class="hud-folder">
+          <summary class="hud-folder-btn">📁 Profile &amp; Studio</summary>
+          <div class="hud-folder-menu">
+            <button id="btnOpenProfile">🪪 Profile &amp; Friends</button>
+            <button id="btnOpenCreator">🎨 Create / Draw</button>
+            <button id="btnOpenTutorial">❓ Quick Guide</button>
+            <button id="btnAddPet">+ Pet (25c)</button>
+          </div>
+        </details>
+
         <button id="btnSound">🔊 ON</button>
         <button class="primary" id="btnToggleDrawer">🎒 Bag &amp; Care</button>
-        <button id="btnReset" title="Reset island save">♻️</button>
+        <button id="btnReset" title="Reset current island save">♻️</button>
       </div>
     </header>
 
@@ -62,7 +83,7 @@
       <div class="dock-divider"></div>
       <div class="cam-controls">
         <button class="icon-btn" id="btnFollowPet" title="Follow selected islander">🎯 Follow</button>
-        <button class="icon-btn" id="btnCenterIsland" title="Return to Overworld Plaza">🧭 Plaza</button>
+        <button class="icon-btn" id="btnCenterIsland" title="Return to Central Hub">🧭 Hub</button>
         <button class="icon-btn" id="btnFocusTrack" title="Enter Derby Stadium">🏁 Stadium</button>
         <button class="icon-btn" id="btnZoomOut" title="Zoom out">−</button>
         <button class="icon-btn" id="btnZoomIn" title="Zoom in">+</button>
@@ -158,6 +179,53 @@
     </aside>
   </div>
 
+  <!-- PROFILE, BADGES, TROPHIES, SAVES (5 SLOTS) & FRIENDS MODAL -->
+  <dialog id="profileModal" class="wide-modal">
+    <div class="modal-top">
+      <div>
+        <h2 class="modal-title" id="profileModalTitle">🪪 Player Profile &amp; Friends</h2>
+        <p class="modal-sub" id="profileModalSub">Badges, trophies, 5 save slots &amp; friend invites.</p>
+      </div>
+      <div class="modal-top-right">
+        <span class="pill" id="profileTagPill">Guest</span>
+        <button class="icon-btn" id="btnCloseProfile">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" data-prof-tab="profile">🪪 Profile &amp; Character</button>
+      <button class="modal-tab-btn" data-prof-tab="trophies">🏆 Trophies &amp; Badges</button>
+      <button class="modal-tab-btn" data-prof-tab="saves">💾 Save Slots (Max 5)</button>
+      <button class="modal-tab-btn" data-prof-tab="friends">👥 Friends List</button>
+    </div>
+
+    <div id="profileFeedback" class="feedback-banner" hidden></div>
+    <div id="profileBody" class="market-body"></div>
+  </dialog>
+
+  <!-- GIFTING & TRADING MODAL -->
+  <dialog id="tradeModal" class="wide-modal">
+    <div class="modal-top">
+      <div>
+        <h2 class="modal-title">🎁 Gifting &amp; Trading Post</h2>
+        <p class="modal-sub">Send gifts to friends or islanders, propose trades, or barter materials.</p>
+      </div>
+      <div class="modal-top-right">
+        <span class="pill coins" id="tradeLimitPill">🪙 160c</span>
+        <button class="icon-btn" id="btnCloseTrade">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" data-trade-tab="gift">🎁 Send Gift</button>
+      <button class="modal-tab-btn" data-trade-tab="trade">🤝 Player Trade</button>
+      <button class="modal-tab-btn" data-trade-tab="barter">🔄 Town Barter</button>
+    </div>
+
+    <div id="tradeFeedback" class="feedback-banner" hidden></div>
+    <div id="tradeBody" class="market-body"></div>
+  </dialog>
+
   <!-- SKILLS, CLASS TREE & COMMUNITY BUILD BOARD MODAL -->
   <dialog id="progressionModal" class="wide-modal">
     <div class="modal-top">
@@ -221,7 +289,6 @@
       <button class="modal-tab-btn" data-creator-tab="draw">🖌️ Draw Anything + AI Skeleton</button>
     </div>
 
-    <!-- TAB 1: MODULAR DNA -->
     <div id="creatorPaneModular" class="modal-grid">
       <div class="preview-box">
         <canvas id="previewCanvas" width="190" height="190"></canvas>
@@ -324,15 +391,14 @@
       </div>
     </div>
 
-    <!-- TAB 2: FREEHAND DRAWING + FREEFORM AI SKELETON STUDIO -->
     <div id="creatorPaneDraw" hidden>
       <div class="studio-layout">
         <div class="studio-left">
           <div class="studio-toolbar">
             <button type="button" class="tiny-btn active" id="toolBrush">🖌️ Brush</button>
             <button type="button" class="tiny-btn" id="toolEraser">🧽 Eraser</button>
-            <button type="button" class="tiny-btn" id="toolAddJoint" title="Click on canvas to place a new joint">➕ Add Joint</button>
-            <button type="button" class="tiny-btn" id="toolPin" title="Click to select or drag any joint">🦴 Move / Edit</button>
+            <button type="button" class="tiny-btn" id="toolAddJoint">➕ Add Joint</button>
+            <button type="button" class="tiny-btn" id="toolPin">🦴 Move / Edit</button>
             <button type="button" class="tiny-btn" id="toolSymmetry">🪞 Mirror</button>
             <button type="button" class="tiny-btn" id="toolUndo">↩ Undo</button>
             <button type="button" class="tiny-btn" id="toolClear">🗑️ Clear</button>
@@ -343,7 +409,7 @@
             <div class="swatch-row" id="studioSwatches"></div>
           </div>
           <div class="studio-toolbar">
-            <select id="addJointRole" class="tiny-select" title="Joint type to place with Add Joint">
+            <select id="addJointRole" class="tiny-select">
               <option value="head">Joint: Head</option>
               <option value="torso">Joint: Torso</option>
               <option value="arm">Joint: Arm</option>
@@ -354,7 +420,7 @@
               <option value="wing">Joint: Wing</option>
               <option value="custom">Joint: Custom</option>
             </select>
-            <select id="rigPresetSelect" class="tiny-select" title="Apply a quick skeleton layout">
+            <select id="rigPresetSelect" class="tiny-select">
               <option value="">Quick Skeleton...</option>
               <option value="floating_head">Floating Head (1 Joint)</option>
               <option value="blob">Slime / Blob</option>
@@ -362,7 +428,7 @@
               <option value="winged">Winged Flyer</option>
               <option value="biped">Classic Biped</option>
             </select>
-            <select id="rigWalkStyle" class="tiny-select" title="Movement style">
+            <select id="rigWalkStyle" class="tiny-select">
               <option value="bouncy_hop">Walk: Bouncy Hop</option>
               <option value="waddle">Walk: Waddle</option>
               <option value="float">Walk: Float / Hover</option>

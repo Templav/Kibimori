@@ -1,6 +1,7 @@
 {
-  "version": "0.5.1-test",
-  "status": "friends-playtest",
+  "version": "pre-alpha-0.5.2",
+  "stage": "pre-alpha",
+  "status": "local-staged-unreleased",
   "releasedAt": "2026-12-10",
   "saveSchemaVersion": 4,
   "phasesCompleted": 5

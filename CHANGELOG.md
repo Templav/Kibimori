@@ -1,8 +1,15 @@
 # Kibimori — Changelog
 
-## [0.5.1-test] — 2026-12-10
-- Added Report Bug / Feedback box in the Main Menu with automatic build/map/HUD diagnostics, local history, and clipboard copy.
-- Organized workspace folders (`docs/`, `assets/screenshots/`, `.gitignore` for `_archive/`), added placeholder image slots to `README.md`, and updated `ROADMAP.md`, `CHANGELOG.md`, `VERSION.json`, and `docs/ARCHITECTURE.md`.
+## [pre-alpha-0.5.2] — 2026-12-10
+- Added account management (`#4-char` tags, recovery email, salted SHA-256 hashing, login attempt lockouts, confirmation token with early playtester note, delete account, up to 5 save slots, OG badge, trophies, and friends list).
+- Added Gifting & Trading post (friend/islander gift parcels, live trade proposals, and town bartering).
+- Added rate-limited Bug / Feedback box in the Main Menu and removed the optional VLM URL setting.
+- Added initial `server/index.js` and `js/core/backendClient.js` for future backend testing (kept local; not published).
+- Consolidated project logs and updated version scheme to `pre-alpha-0.x.x`.
 
-## [0.5.0-test] — 2026-12-10
-- Completed Phases 1-5: Shared Sandbox Hub & 13 maps, 8-skill levelling & class progression tree, Community Build Board, freeform custom-joint drawing & AI skeleton studio, Derby racing & cheering, Friendly Fighter Dojo, Sports Complex (Football, Basketball, Volleyball, 8-Ball Pool) & Crown Gauntlet, Starlight Casino (Slots, Roulette, Derby Wagering), custom keybinds, and hybrid audio.
+## [pre-alpha-0.5.1] — 2026-12-10
+- Added Main Menu Bug / Feedback reporter with automatic build, map, and HUD diagnostics.
+- Organized workspace folders (`docs/`, `assets/screenshots/`, `.gitignore` for `_archive/`) and added placeholder image slots in `README.md`.
+
+## [pre-alpha-0.5.0] — 2026-12-10
+- Completed core sandbox hub & 13 zones, 8 skills & class progression tree, Community Build Board, freeform custom-joint drawing & rigging studio, Derby racing, Friendly Fighter Dojo, Sports Complex & Crown Gauntlet, Starlight Casino, custom keybinds, and hybrid audio.

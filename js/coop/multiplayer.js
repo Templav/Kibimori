@@ -1,6 +1,6 @@
-export function createMultiplayerSession({ getState, onPeerUpdate }) {
+export function createMultiplayerSession({ getState, onPeerUpdate, onTradeMessage }) {
   const session = {
-    mode: 'solo', // 'solo' | 'host' | 'guest'
+    mode: 'solo',
     roomCode: '',
     nickname: 'Player 1',
     peers: [],
@@ -8,7 +8,25 @@ export function createMultiplayerSession({ getState, onPeerUpdate }) {
   };
 
   let channel = null;
+  let globalTradeChannel = null;
   let heartbeatTimer = null;
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    globalTradeChannel = new BroadcastChannel('kibimori_global_trade');
+    globalTradeChannel.onmessage = (ev) => {
+      if (ev.data?.type === 'TRADE_EVENT' && onTradeMessage) {
+        onTradeMessage(ev.data.payload);
+      }
+    };
+  }
+
+  function broadcastTradeEvent(payload) {
+    try {
+      globalTradeChannel?.postMessage({ type: 'TRADE_EVENT', payload });
+    } catch {
+      // Ignore
+    }
+  }
 
   function makeRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -120,6 +138,7 @@ export function createMultiplayerSession({ getState, onPeerUpdate }) {
     startSolo,
     hostWorld,
     joinWorld,
-    disconnect
+    disconnect,
+    broadcastTradeEvent
   };
 }

@@ -45,9 +45,6 @@ export const DEFAULT_SETTINGS = {
     ambienceVolume: 0.35,
     uiSfxPack: 'organic'
   },
-  ai: {
-    vlmEndpoint: ''
-  },
   keybinds: { ...DEFAULT_KEYBINDS }
 };
 
@@ -74,8 +71,7 @@ export function loadSettings() {
       currentSettings = {
         video: { ...DEFAULT_SETTINGS.video, ...(parsed.video || {}) },
         audio: { ...DEFAULT_SETTINGS.audio, ...(parsed.audio || {}) },
-        ai: { ...DEFAULT_SETTINGS.ai, ...(parsed.ai || {}) },
-        keybinds: { ...DEFAULT_KEYBINDS, ...(parsed.keybinds || {}) }
+            keybinds: { ...DEFAULT_KEYBINDS, ...(parsed.keybinds || {}) }
       };
       return currentSettings;
     }
@@ -85,7 +81,6 @@ export function loadSettings() {
   currentSettings = {
     video: { ...DEFAULT_SETTINGS.video },
     audio: { ...DEFAULT_SETTINGS.audio },
-    ai: { ...DEFAULT_SETTINGS.ai },
     keybinds: { ...DEFAULT_KEYBINDS }
   };
   return currentSettings;
@@ -106,7 +101,6 @@ export function saveSettings(next) {
   currentSettings = {
     video: { ...prev.video, ...(next?.video || {}) },
     audio: { ...prev.audio, ...(next?.audio || {}) },
-    ai: { ...prev.ai, ...(next?.ai || {}) },
     keybinds: { ...prev.keybinds, ...(next?.keybinds || {}) }
   };
   try {

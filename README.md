@@ -1,41 +1,32 @@
-# Kibimori — Cozy Sandbox, Pet Rigging, Sports, Combat & Casino
+# Kibimori
 
-**Kibimori** is a browser-based 2D hand-drawn sandbox and pet-life game built with modular ES modules, Canvas2D, `localStorage`, and `IndexedDB`.
+2D hand-drawn island sandbox built with vanilla ES modules, Canvas2D, localStorage, and IndexedDB.
+
+## Build Status
+
+- Version: pre-alpha-0.5.2 (not published yet)
+- Backend: server/index.js is staged locally for future use and is not published.
 
 ## Screenshots
 
-> **[placeholder image]** — *Main Menu & Kibimori Central Hub (2400x1600 hand-drawn island, day/night lighting & weather)*
+> **[placeholder image]** — Central Hub & Zones
 
-> **[placeholder image]** — *Draw Anything + Freeform AI Skeleton Studio (custom joints, parent linking & live walk animation)*
+> **[placeholder image]** — Pet Creator & Freeform Skeleton Studio
 
-> **[placeholder image]** — *Derby Stadium, Friendly Sparring Dojo, Sports Complex & Crown Gauntlet*
+> **[placeholder image]** — Arenas, Sports, Gauntlet & Casino
 
-> **[placeholder image]** — *Starlight Casino Lounge (Slots, Roulette & Derby Wagering) & Skills / Class Progression Tree*
+> **[placeholder image]** — Profile, Trophies, Save Slots & Friends
 
 ## Features
 
-- **Main Menu & Playtest Feedback:** Single Player or Multiplayer (Host / Join room codes), Video/Audio/Custom Keybind settings, editable Credits (`js/core/creditsData.js`), and Bug Reports / Feedback with automatic diagnostics.
-- **Shared Hub & 13 Maps:** Navigate with `<-` / `->` history buttons or the map selector across the Central Hub, Personal Bedroom (Apartments), Sunbeam Farmstead, Whispering Forest, Crystal Mines, Silver Lake, Town Kitchen, Lantern Plaza, Berry Grove, Derby Stadium, Sparring Dojo, Sports Complex, Crown Gauntlet, and Starlight Casino.
-- **Skills, Class Tree & Community:** 8 SkyBlock-style skills, Class Specialization Tree (synergies, soft conflicts, passive study & Friend Mentor buffs), and Community Build Board with capped top-contributor bonuses.
-- **Draw Anything + Freeform Skeleton Studio:** Freehand drawing with mirror symmetry and undo, custom joint placement (`Head`, `Torso`, `Arm`, `Hand`, `Leg`, `Foot`, `Tail`, `Wing`, `Custom`), parent linking, live animation preview, and `IndexedDB` storage.
-- **Derby, Dojo, Sports, Gauntlet & Casino:** Derby racing & cheering, friendly Smash/Fighter sparring (Light, Heavy, Block, timed Parry, customizable Ability 1/2 & Ultimate), Mini Football, Basketball, Volleyball, 8-Ball Pool, Crown Gauntlet, and Starlight Casino (Slots, Roulette, Derby Wagering) with anti-exploit caps.
-- **Hybrid Audio:** `plinkfx` game SFX, `uisfx` UI sound packs, cozy ambient synth, and optional `assets/sounds.json` overrides.
+- Accounts & Profile: Sign up with recovery email, username (#4-char tag), and password; confirm with the early playtester token; manage character details, OG badge, trophies, 5 save slots, friends/invites, or delete account.
+- World & Progression: 2400x1600 hub with 13 maps, Back/Forward navigation, 8 skills, class tree, and Community Build Board.
+- Modes & Economy: Derby racing, Friendly Fighter Dojo, Sports, Crown Gauntlet, Starlight Casino, Marketplace, Auction House, and Gifting/Trading.
+- Menu & Tools: Video/Audio/Keybind settings, quick starter guide, and rate-limited Bug / Feedback reporting.
 
-## Controls & Custom Keybinds
+## Docs
 
-Rebind keys anytime under **Menu -> Settings -> Keybinds**:
-
-- **Overworld Camera:** Drag to pan, scroll to zoom, `WASD` or Arrow keys to pan, `Esc` to close drawers.
-- **Fighter Dojo:** Move (`A`/`D` or `<-`/`->`), Jump (`W`/`Space`), Block/Parry (`L` or `Shift`), Light (`J`), Heavy (`K`), Ability 1 (`U`), Ability 2 (`I`), Ultimate (`O`).
-- **Sports & Crown Gauntlet:** Move (`WASD` / Arrows), Jump/Strike (`Space` / `J`), Dash/Dive/Spike (`K`), or aim and click on the 8-Ball Pool felt.
-
-## Local Run
-
-- Run `node .\scripts\smoke-check.mjs` to verify modules, exports, DOM IDs, and routes.
-- Run `python -m http.server 5500` and open `http://localhost:5500` in your browser.
-
-## Documentation
-
-- [Project Architecture](docs/ARCHITECTURE.md)
-- [Development Roadmap](ROADMAP.md)
-- [Changelog](CHANGELOG.md)
+- Architecture: docs/ARCHITECTURE.md
+- Dev & Issue Log: docs/PLAYTEST_LOG.md
+- Changelog: CHANGELOG.md
+- Roadmap: ROADMAP.md

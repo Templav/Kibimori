@@ -1,3 +1,4 @@
+import { getCurrentUser } from './auth.js';
 import { createInitialClock } from './clock.js';
 import { eventBus } from './events.js';
 import { createPetRecord } from './petSchema.js';
@@ -7,8 +8,13 @@ import { ISLAND_SPOTS } from '../map/zones.js';
 
 export const SCHEMA_VERSION = 4;
 export const MAX_PETS = 6;
-const STORAGE_KEY_V4 = 'kibimori_save_v4';
+const GUEST_SAVE_KEY = 'kibimori_save_v4';
 const LEGACY_KEYS = ['kibimori_save_v3', 'kibimori_save_v2', 'kibimori_save_v1', 'kibimori_save', 'kibimoriState'];
+
+function getActiveSaveKey(accountId = null) {
+  const id = accountId || getCurrentUser()?.id;
+  return id ? `${GUEST_SAVE_KEY}_${id}` : GUEST_SAVE_KEY;
+}
 
 function initPetExtras(pet) {
   if (!pet.equipped || typeof pet.equipped !== 'object') {
@@ -55,6 +61,7 @@ export function createDefaultState() {
     skills: null,
     skillTree: null,
     community: null,
+    giftsMeta: null,
     apartment: {
       theme: 'oak',
       placedDecor: [],
@@ -122,7 +129,7 @@ export function migrateSave(raw) {
     pet.runtime.y = safe.y;
     pet.runtime.targetX = safe.x;
     pet.runtime.targetY = safe.y;
-    if (!pet.runtime.state || pet.runtime.state === 'WORKING' || pet.runtime.state === 'RACING' || pet.runtime.state === 'SPARRING' || pet.runtime.state === 'PLAYING_SPORT' || pet.runtime.state === 'OBSTACLE_RUN') {
+    if (!pet.runtime.state || ['WORKING', 'RACING', 'SPARRING', 'PLAYING_SPORT', 'OBSTACLE_RUN'].includes(pet.runtime.state)) {
       pet.runtime.state = 'WANDERING';
       pet.runtime.job = null;
     }
@@ -140,28 +147,50 @@ export function migrateSave(raw) {
   return migrated;
 }
 
-export function loadGame() {
+export function loadGame(accountId = null) {
+  const key = getActiveSaveKey(accountId);
   try {
-    const rawV4 = localStorage.getItem(STORAGE_KEY_V4);
-    if (rawV4) return migrateSave(JSON.parse(rawV4));
-    for (const key of LEGACY_KEYS) {
-      const legacy = localStorage.getItem(key);
+    const raw = localStorage.getItem(key);
+    if (raw) return migrateSave(JSON.parse(raw));
+
+    // If newly signed in and this account has no save yet, migrate existing guest save if present
+    if (key !== GUEST_SAVE_KEY) {
+      const guestRaw = localStorage.getItem(GUEST_SAVE_KEY);
+      if (guestRaw) {
+        const adopted = migrateSave(JSON.parse(guestRaw));
+        saveGame(adopted, accountId);
+        return adopted;
+      }
+    }
+
+    for (const legKey of LEGACY_KEYS) {
+      const legacy = localStorage.getItem(legKey);
       if (legacy) {
         const upgraded = migrateSave(JSON.parse(legacy));
-        saveGame(upgraded);
+        saveGame(upgraded, accountId);
         return upgraded;
       }
     }
   } catch {
     // Fallback cleanly
   }
-  return createDefaultState();
+  const fresh = createDefaultState();
+  saveGame(fresh, accountId);
+  return fresh;
 }
 
-export function saveGame(gameState) {
+export function saveGame(gameState, accountId = null) {
+  const key = getActiveSaveKey(accountId);
   try {
-    const copy = { ...gameState, activeRace: null, activeSpar: null, activeSport: null, activeCourse: null, activeCasino: null };
-    localStorage.setItem(STORAGE_KEY_V4, JSON.stringify(copy));
+    const copy = {
+      ...gameState,
+      activeRace: null,
+      activeSpar: null,
+      activeSport: null,
+      activeCourse: null,
+      activeCasino: null
+    };
+    localStorage.setItem(key, JSON.stringify(copy));
   } catch {
     // Ignore quota errors
   }
