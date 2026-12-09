@@ -1,8 +1,8 @@
 # Kibimori — Changelog
 
-## [0.5.0-test] — 2026-12-10 (Friends Playtest Baseline)
-- **Sandbox Hub & Zones:** Expanded central hub (`2400x1600`) with dedicated zone maps (**Personal Bedroom / Apartments**, **Sunbeam Farmstead**, **Whispering Forest**, **Crystal Mines**, **Silver Lake**, **Town Kitchen**, **Lantern Plaza**, **Berry Grove**, **Derby Stadium**, **Sparring Dojo**, **Sports Complex**, **Crown Gauntlet**, and **Starlight Casino**), Back/Forward map history, and zone-accurate pet presence.
-- **Skills, Class Tree & Community:** 8 SkyBlock-style skills with milestone rewards, class specializations with synergies, soft conflicts, passive study & Friend Mentor buffs, and a shared Community Build Board.
-- **Pet Creator & AI Skeleton Studio:** Expanded modular DNA customization plus a freehand drawing studio with adaptive/custom joint placement (`Head`, `Torso`, `Arm`, `Hand`, `Leg`, `Foot`, `Tail`, `Wing`, `Custom`), parent linking, live animation preview, and IndexedDB storage.
-- **Combat, Sports, Gauntlet & Casino:** Friendly Smash/Fighter sparring (Light, Heavy, Block, timed Parry, customizable Ability 1/2 & Ultimate), Mini Football, Basketball, Volleyball, 8-Ball Pool, Crown Gauntlet obstacle course, Slots, Roulette, and Derby wagering with anti-exploit caps.
-- **Main Menu, Keybinds & Audio:** Play (Single Player + Host/Join room codes), Video/Audio/Keybind settings, editable Credits, and hybrid `plinkfx` + `uisfx` + `assets/sounds.json` sound engine.
+## [0.5.1-test] — 2026-12-10
+- Added Report Bug / Feedback box in the Main Menu with automatic build/map/HUD diagnostics, local history, and clipboard copy.
+- Organized workspace folders (`docs/`, `assets/screenshots/`, `.gitignore` for `_archive/`), added placeholder image slots to `README.md`, and updated `ROADMAP.md`, `CHANGELOG.md`, `VERSION.json`, and `docs/ARCHITECTURE.md`.
+
+## [0.5.0-test] — 2026-12-10
+- Completed Phases 1-5: Shared Sandbox Hub & 13 maps, 8-skill levelling & class progression tree, Community Build Board, freeform custom-joint drawing & AI skeleton studio, Derby racing & cheering, Friendly Fighter Dojo, Sports Complex (Football, Basketball, Volleyball, 8-Ball Pool) & Crown Gauntlet, Starlight Casino (Slots, Roulette, Derby Wagering), custom keybinds, and hybrid audio.

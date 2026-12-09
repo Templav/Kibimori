@@ -1,11 +1,6 @@
-# OS files
+_archive/
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
-
-# Editor / local notes
-.vscode/
-*.log
-
-# Future build & dependency folders
 node_modules/
-dist/

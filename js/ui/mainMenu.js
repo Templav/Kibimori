@@ -8,6 +8,51 @@ import {
   saveSettings
 } from '../core/settings.js';
 
+const FEEDBACK_STORAGE_KEY = 'kibimori_feedback_v1';
+const GAME_VERSION = '0.5.1-test';
+
+function loadSavedFeedback() {
+  try {
+    const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFeedbackEntry(entry) {
+  const list = loadSavedFeedback();
+  list.unshift(entry);
+  if (list.length > 30) list.length = 30;
+  try {
+    localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore quota errors
+  }
+  return list;
+}
+
+function formatDiagnosticReport({ category, summary, steps, playerName }) {
+  const curScene = document.getElementById('mapSelect')?.value || 'overworld';
+  const hudClock = document.getElementById('hudClock')?.textContent || 'Unknown';
+  const hudCoins = document.getElementById('hudCoins')?.textContent || 'Unknown';
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown';
+  const timestamp = new Date().toISOString();
+
+  return [
+    `### Kibimori Playtest Report (${GAME_VERSION})`,
+    `- **Type:** ${category}`,
+    `- **Tester:** ${playerName || 'Anonymous'}`,
+    `- **Time:** ${timestamp}`,
+    `- **Scene / Map:** ${curScene}`,
+    `- **HUD State:** ${hudClock} | ${hudCoins}`,
+    `- **Summary:** ${summary}`,
+    steps ? `- **Details / Steps:** ${steps}` : null,
+    `- **Browser:** ${ua}`
+  ].filter(Boolean).join('\n');
+}
+
 export function setupMainMenu({
   multiplayer,
   onEnterWorld,
@@ -18,12 +63,13 @@ export function setupMainMenu({
   const panel = document.getElementById('menuPanelBody');
   const roomBadge = document.getElementById('hudRoomBadge');
 
-  let view = 'home'; // 'home' | 'play' | 'host' | 'join' | 'settings' | 'credits'
+  let view = 'home'; // 'home' | 'play' | 'host' | 'join' | 'settings' | 'credits' | 'feedback'
   let settingsSubTab = 'general'; // 'general' | 'keybinds'
   let listeningBindId = null;
   let draftKeybinds = null;
   let hasEnteredOnce = false;
   let feedback = '';
+  let lastFormattedReport = '';
 
   function cancelKeyListen() {
     listeningBindId = null;
@@ -69,7 +115,6 @@ export function setupMainMenu({
     }
 
     const normalized = e.key === ' ' ? ' ' : e.key.toLowerCase();
-    // Prevent duplicate bindings by swapping with whichever slot held that key
     const prevKey = draftKeybinds[listeningBindId];
     for (const [kId, val] of Object.entries(draftKeybinds)) {
       if (kId !== listeningBindId && val === normalized) {
@@ -93,13 +138,13 @@ export function setupMainMenu({
           ${hasEnteredOnce ? `<button class="primary menu-big-btn" id="mmResume">▶ Resume Island</button>` : ''}
           <button class="${hasEnteredOnce ? 'teal' : 'primary'} menu-big-btn" id="mmPlay">🎮 Play</button>
           <button class="menu-big-btn" id="mmSettings">⚙️ Settings (Video, Audio &amp; Keybinds)</button>
+          <button class="secondary menu-big-btn" id="mmFeedback">🐞 Report Bug / Feedback</button>
           <button class="menu-big-btn" id="mmCredits">📜 Credits</button>
         </div>
-        <div class="menu-foot-tip">Tip: Open a second tab to test Host &amp; Join multiplayer live!</div>
+        <div class="menu-foot-tip">Build v${GAME_VERSION} · Found a quirk or have an idea? Drop it in Report Bug / Feedback!</div>
       `;
 
-      const resumeBtn = document.getElementById('mmResume');
-      if (resumeBtn) resumeBtn.onclick = () => { playUiClick(600); closeMenu(); };
+      document.getElementById('mmResume')?.addEventListener('click', () => { playUiClick(600); closeMenu(); });
       document.getElementById('mmPlay').onclick = () => { playUiClick(560); view = 'play'; feedback = ''; render(); };
       document.getElementById('mmSettings').onclick = () => {
         playUiClick(520);
@@ -109,7 +154,132 @@ export function setupMainMenu({
         feedback = '';
         render();
       };
+      document.getElementById('mmFeedback').onclick = () => { playUiClick(540); view = 'feedback'; feedback = ''; render(); };
       document.getElementById('mmCredits').onclick = () => { playUiClick(520); view = 'credits'; feedback = ''; render(); };
+      return;
+    }
+
+    if (view === 'feedback') {
+      const saved = loadSavedFeedback();
+      const defaultName = multiplayer.getSession().nickname || '';
+      panel.innerHTML = `
+        <div class="menu-sub-head">
+          <button class="tiny-btn" id="mmBack">← Back</button>
+          <h3>🐞 Report Bug / Playtest Feedback</h3>
+        </div>
+        <div class="menu-form">
+          <div class="settings-grid">
+            <div class="form-field">
+              <label for="fbCategory">Category</label>
+              <select id="fbCategory">
+                <option value="Bug Report">🐞 Bug / Glitch</option>
+                <option value="Balance & Economy">⚖️ Balance &amp; Economy</option>
+                <option value="Feature Idea">💡 Feature Idea</option>
+                <option value="Art & Audio">🎨 Art &amp; Audio</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="fbAuthor">Your Name (Optional)</label>
+              <input type="text" id="fbAuthor" maxlength="20" placeholder="Tester name" value="${defaultName}" />
+            </div>
+          </div>
+
+          <label for="fbSummary">What happened or what would make it better?</label>
+          <input type="text" id="fbSummary" maxlength="140" placeholder="e.g. Pet got stuck near pond, or Derby / Casino payout feels great!" />
+
+          <label for="fbSteps">Details / Steps to Reproduce (Optional)</label>
+          <textarea id="fbSteps" rows="3" maxlength="600" placeholder="Which map or mini-game were you in, and what happened?" style="padding:8px;border:1.5px solid var(--border);border-radius:8px;font-size:0.78rem;resize:vertical;"></textarea>
+
+          ${feedback ? `<div class="feedback-banner">${feedback}</div>` : ''}
+
+          <div class="menu-card-actions">
+            <button class="primary" id="btnSubmitFeedback">💾 Save &amp; Copy Report</button>
+            ${lastFormattedReport ? `<button class="teal" id="btnCopyLastReport">📋 Copy Latest Report</button>` : ''}
+          </div>
+          <small class="menu-hint">Automatically attaches build version (v${GAME_VERSION}), active map, and HUD clock/coins.</small>
+
+          ${
+            saved.length
+              ? `
+                <div style="margin-top:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:0.76rem;">Saved Reports (${saved.length})</strong>
+                    <button type="button" class="tiny-btn" id="btnCopyAllFeedback">📋 Copy All</button>
+                  </div>
+                  <div class="credits-scroll" style="max-height:135px;margin-top:6px;">
+                    ${saved
+                      .slice(0, 6)
+                      .map(
+                        (item) => `
+                        <div class="credit-block" style="padding:7px 10px;">
+                          <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);">
+                            <strong>${item.category}</strong>
+                            <span>${item.scene} · ${new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                          <div style="font-size:0.78rem;margin-top:2px;">${item.summary}</div>
+                        </div>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              : ''
+          }
+        </div>
+      `;
+
+      document.getElementById('mmBack').onclick = () => { playUiClick(460); view = 'home'; render(); };
+
+      document.getElementById('btnSubmitFeedback').onclick = () => {
+        const category = document.getElementById('fbCategory').value;
+        const playerName = document.getElementById('fbAuthor').value.trim();
+        const summary = document.getElementById('fbSummary').value.trim();
+        const steps = document.getElementById('fbSteps').value.trim();
+        const scene = document.getElementById('mapSelect')?.value || 'overworld';
+
+        if (!summary) {
+          playUiClick(300);
+          feedback = 'Please enter a short summary before saving!';
+          render();
+          return;
+        }
+
+        const formatted = formatDiagnosticReport({ category, summary, steps, playerName });
+        lastFormattedReport = formatted;
+        saveFeedbackEntry({
+          id: `fb_${Date.now().toString(36)}`,
+          category,
+          playerName: playerName || 'Anonymous',
+          summary,
+          steps,
+          scene,
+          formatted,
+          createdAt: Date.now()
+        });
+
+        navigator.clipboard?.writeText(formatted).catch(() => {});
+        playUiClick(660);
+        feedback = 'Saved locally & copied diagnostic report to clipboard — paste it anywhere to share!';
+        render();
+      };
+
+      document.getElementById('btnCopyLastReport')?.addEventListener('click', () => {
+        if (!lastFormattedReport) return;
+        navigator.clipboard?.writeText(lastFormattedReport).catch(() => {});
+        playUiClick(620);
+        feedback = 'Copied latest diagnostic report!';
+        render();
+      });
+
+      document.getElementById('btnCopyAllFeedback')?.addEventListener('click', () => {
+        const allText = loadSavedFeedback().map((x) => x.formatted).join('\n\n---\n\n');
+        if (!allText) return;
+        navigator.clipboard?.writeText(allText).catch(() => {});
+        playUiClick(620);
+        feedback = 'Copied all saved feedback reports to clipboard!';
+        render();
+      });
       return;
     }
 
