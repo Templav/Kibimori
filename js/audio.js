@@ -1,42 +1,34 @@
-let enabled = true;
-let context = null;
+/**
+ * KIBIMORI v0.2 — Web Audio Synth Voice Blips
+ */
 
-function ensureContext() {
-  if (!context) {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    context = new AudioCtx();
-  }
-  if (context.state === 'suspended') {
-    context.resume();
-  }
-  return context;
+let soundEnabled = true;
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+export function isSoundEnabled() {
+  return soundEnabled;
 }
 
-export function isAudioEnabled() {
-  return enabled;
+export function toggleSound() {
+  soundEnabled = !soundEnabled;
+  return soundEnabled;
 }
 
-export function toggleAudio() {
-  enabled = !enabled;
-  return enabled;
-}
-
-export function playPetBlip(pet, pitchScale = 1, durationSec = 0.08) {
-  if (!enabled) return;
-  const ctx = ensureContext();
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-
+export function playBlip(pet, freqMultiplier = 1, duration = 0.08) {
+  if (!soundEnabled) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
   osc.type = pet.personality.chaos > 65 ? 'sawtooth' : 'triangle';
-  const startFreq = pet.dna.voicePitch * pitchScale;
-  osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(startFreq * 1.25, ctx.currentTime + durationSec);
+  const base = pet.dna.voicePitch * freqMultiplier;
+  osc.frequency.setValueAtTime(base, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(base * 1.25, audioCtx.currentTime + duration);
 
-  gain.gain.setValueAtTime(0.06, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
+  gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(audioCtx.destination);
   osc.start();
-  osc.stop(ctx.currentTime + durationSec);
+  osc.stop(audioCtx.currentTime + duration);
 }

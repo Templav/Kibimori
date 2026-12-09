@@ -3,139 +3,155 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kibimori</title>
+  <title>Kibimori — v0.2 Multi-Pet Island Sandbox</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+
   <header>
-    <div class="brand">
-      <h1>Kibimori</h1>
-      <span class="version">v0.2</span>
-    </div>
-    <div class="toolbar">
-      <button id="btnAddPet" type="button">+ Islander</button>
-      <button id="btnOpenCreator" type="button">Edit Appearance</button>
-      <button id="btnSound" type="button">Audio: On</button>
-      <button id="btnReset" type="button">Reset</button>
+    <h1>🏝️ Kibimori <span class="badge">v0.2 Multi-Pet</span></h1>
+    <div class="header-actions">
+      <button class="teal" id="btnAddPet">+ Add Islander</button>
+      <button id="btnSound">🔊 Synth: ON</button>
+      <button class="secondary" id="btnOpenCreator">🧬 Edit Selected DNA</button>
+      <button id="btnReset">♻️ Reset Save</button>
     </div>
   </header>
 
-  <main class="layout">
-    <aside class="card">
-      <h2>Islanders</h2>
-      <div id="petTabs" class="tabs"></div>
+  <main>
+    <!-- LEFT PANEL: Selected Islander Care & Stats -->
+    <section class="panel">
+      <h2>Selected Islander</h2>
+      <div class="pet-tabs" id="petTabs"></div>
 
-      <div class="vitals">
-        <div class="vital">
-          <div class="vital-head"><span>Hunger</span><span id="valHunger">80%</span></div>
-          <div class="meter"><div id="barHunger" class="meter-fill"></div></div>
+      <div class="stat-group">
+        <div class="stat-row">
+          <div class="stat-label"><span>🍖 Hunger</span><span id="valHunger">80%</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="barHunger"></div></div>
         </div>
-        <div class="vital">
-          <div class="vital-head"><span>Energy</span><span id="valEnergy">85%</span></div>
-          <div class="meter"><div id="barEnergy" class="meter-fill"></div></div>
+        <div class="stat-row">
+          <div class="stat-label"><span>⚡ Energy</span><span id="valEnergy">85%</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="barEnergy"></div></div>
         </div>
-        <div class="vital">
-          <div class="vital-head"><span>Hygiene</span><span id="valHygiene">90%</span></div>
-          <div class="meter"><div id="barHygiene" class="meter-fill"></div></div>
+        <div class="stat-row">
+          <div class="stat-label"><span>🫧 Hygiene</span><span id="valHygiene">90%</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="barHygiene"></div></div>
         </div>
-        <div class="vital">
-          <div class="vital-head"><span>Happiness</span><span id="valHappiness">75%</span></div>
-          <div class="meter"><div id="barHappiness" class="meter-fill"></div></div>
+        <div class="stat-row">
+          <div class="stat-label"><span>💖 Happiness</span><span id="valHappiness">75%</span></div>
+          <div class="bar-bg"><div class="bar-fill" id="barHappiness"></div></div>
         </div>
       </div>
 
-      <h2>Care</h2>
-      <div class="actions-grid">
-        <button id="actFeed" type="button">Feed</button>
-        <button id="actClean" type="button">Clean</button>
-        <button id="actPlay" type="button">Toss Ball</button>
-        <button id="actNap" type="button">Nap</button>
+      <h2>Direct Care</h2>
+      <div class="care-grid">
+        <button class="care-btn" id="actFeed"><span class="icon">🍙</span>Feed Snack</button>
+        <button class="care-btn" id="actClean"><span class="icon">🧽</span>Scrub Clean</button>
+        <button class="care-btn" id="actPlay"><span class="icon">🎾</span>Toss Ball</button>
+        <button class="care-btn" id="actNap"><span class="icon">💤</span>Toggle Nap</button>
       </div>
 
-      <h2>Catchphrases</h2>
-      <form id="phraseForm" class="phrase-form">
-        <input id="inputPhrase" type="text" maxlength="24" placeholder="Add phrase..." />
-        <button type="submit">Add</button>
-      </form>
-      <p id="phraseList" class="muted-text"></p>
-    </aside>
+      <h2>Teach Catchphrase</h2>
+      <div class="phrase-row">
+        <input type="text" id="inputPhrase" placeholder="e.g. Bonk! / Vibe check" maxlength="24" />
+        <button id="btnTeach">Teach</button>
+      </div>
+      <div class="phrase-list" id="phraseList"></div>
+    </section>
 
-    <section class="stage">
-      <div class="stage-bar">
-        <span id="hudSelected">Selected: -</span>
-        <span class="muted-text">Click an islander to select</span>
+    <!-- CENTER VIEWPORT: Multi-Pet Island -->
+    <section class="viewport-wrap">
+      <div class="hud-overlay">
+        <div class="pill-tag" id="hudSelected">Selected: Mochi</div>
+        <div class="pill-tag" id="hudHint">Click any pet on the island to focus</div>
       </div>
       <canvas id="islandCanvas"></canvas>
     </section>
 
-    <aside class="card">
-      <h2>Personality</h2>
-      <div id="personalityContainer" class="traits"></div>
+    <!-- RIGHT PANEL: Personality, Relationships & Island Log -->
+    <section class="panel">
+      <h2>Personality Drift</h2>
+      <div id="personalityContainer" class="personality-stack"></div>
 
       <h2>Relationships</h2>
-      <div id="relationLog" class="feed"></div>
+      <div class="rel-list" id="relationLog"></div>
 
-      <h2>Island Log</h2>
-      <div id="memoryLog" class="feed"></div>
-    </aside>
+      <h2>Island Memories & Drama</h2>
+      <div class="memory-list" id="memoryLog"></div>
+    </section>
   </main>
 
+  <!-- CREATOR MODAL (Unified Pet DNA Editor) -->
   <dialog id="creatorModal">
-    <form id="creatorForm" method="dialog">
-      <h2>Islander Appearance</h2>
-      <p id="modalTargetName" class="muted-text"></p>
-
-      <div class="modal-body">
-        <div class="preview-pane">
-          <canvas id="previewCanvas" width="180" height="180"></canvas>
+    <h2 class="modal-title">🧬 Unified Pet DNA Builder</h2>
+    <p class="modal-sub">
+      Editing <strong id="modalTargetName">pet</strong>. Stored as parametric DNA JSON for future 2D ↔ 3D & multiplayer sync.
+    </p>
+    <div class="modal-grid">
+      <div class="preview-box">
+        <canvas id="previewCanvas" width="180" height="180"></canvas>
+        <small class="preview-caption">Live Rig Preview</small>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="dnaName">Name</label>
+          <input type="text" id="dnaName" maxlength="16" />
         </div>
-
-        <div class="fields">
-          <label>Name <input id="dnaName" type="text" maxlength="16" required /></label>
-          <label>Color <input id="dnaColor" type="color" /></label>
-          <label>Body
-            <select id="dnaBody">
-              <option value="pill">Pill</option>
-              <option value="chonk">Round</option>
-              <option value="pear">Pear</option>
-              <option value="bean">Bean</option>
-            </select>
-          </label>
-          <label>Headgear
-            <select id="dnaEars">
-              <option value="none">None</option>
-              <option value="bunny">Bunny</option>
-              <option value="cat">Cat</option>
-              <option value="sprout">Sprout</option>
-              <option value="horns">Horns</option>
-            </select>
-          </label>
-          <label>Eyes
-            <select id="dnaEyes">
-              <option value="dot">Dot</option>
-              <option value="star">Star</option>
-              <option value="sleepy">Sleepy</option>
-              <option value="derp">Wide</option>
-            </select>
-          </label>
-          <label>Mouth
-            <select id="dnaMouth">
-              <option value="cat">Cat</option>
-              <option value="smile">Smile</option>
-              <option value="blep">Blep</option>
-              <option value="squiggle">Wave</option>
-            </select>
-          </label>
-          <label>Width <input id="dnaScaleX" type="range" min="0.75" max="1.35" step="0.05" /></label>
-          <label>Height <input id="dnaScaleY" type="range" min="0.75" max="1.35" step="0.05" /></label>
+        <div class="form-field">
+          <label for="dnaColor">Body Color</label>
+          <input type="color" id="dnaColor" />
+        </div>
+        <div class="form-field">
+          <label for="dnaBody">Body Silhouette</label>
+          <select id="dnaBody">
+            <option value="pill">Pill Blob</option>
+            <option value="chonk">Round Chonk</option>
+            <option value="pear">Pear Drop</option>
+            <option value="bean">Wiggly Bean</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaEars">Ears / Headgear</label>
+          <select id="dnaEars">
+            <option value="none">None</option>
+            <option value="bunny">Bunny Ears</option>
+            <option value="cat">Cat Ears</option>
+            <option value="sprout">Leaf Sprout</option>
+            <option value="horns">Lil Horns</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaEyes">Eyes</label>
+          <select id="dnaEyes">
+            <option value="dot">Classic Dots</option>
+            <option value="star">Sparkle Eyes</option>
+            <option value="sleepy">Half-Lid Chill</option>
+            <option value="derp">Goofy Derp</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaMouth">Mouth</label>
+          <select id="dnaMouth">
+            <option value="cat">Cat :3</option>
+            <option value="smile">Happy D</option>
+            <option value="blep">Tiny Blep</option>
+            <option value="squiggle">Wavy ~</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaScaleX">Width Scale</label>
+          <input type="range" id="dnaScaleX" min="0.75" max="1.35" step="0.05" />
+        </div>
+        <div class="form-field">
+          <label for="dnaScaleY">Height Scale</label>
+          <input type="range" id="dnaScaleY" min="0.75" max="1.35" step="0.05" />
         </div>
       </div>
-
-      <div class="modal-footer">
-        <button id="btnCancelCreator" type="button">Cancel</button>
-        <button id="btnSaveCreator" type="submit" class="accent">Save</button>
-      </div>
-    </form>
+    </div>
+    <div class="modal-actions">
+      <button id="btnCloseCreator">Cancel</button>
+      <button class="primary" id="btnSaveDNA">Save Pet DNA</button>
+    </div>
   </dialog>
 
   <script type="module" src="js/main.js"></script>

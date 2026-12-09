@@ -1,176 +1,147 @@
-import { describeRelation, getPairRelation, getSelectedPet } from './storage.js';
+/**
+ * KIBIMORI v0.2 — HUD Panels, Logs & DNA Creator Modal
+ */
+
+import { getRelation, getRelationLabel, getSelectedPet } from './storage.js';
 import { drawPet } from './renderer2d.js';
 
-const PERSONALITY_AXES = [
-  { key: 'social', low: 'Shy', high: 'Outgoing' },
-  { key: 'energy', low: 'Chill', high: 'Hyper' },
-  { key: 'chaos', low: 'Calm', high: 'Chaotic' },
-  { key: 'logic', low: 'Goofy', high: 'Logical' },
-  { key: 'neatness', low: 'Messy', high: 'Neat' }
-];
-
-const VITAL_COLORS = {
-  Hunger: '#e09f3e',
-  Energy: '#2a9d8f',
-  Hygiene: '#457b9d',
-  Happiness: '#e05a47'
-};
-
-function renderTabs(state, onSelect) {
+// --- PANEL RENDERERS ---
+export function renderPetTabs(gameState, onSelect) {
   const container = document.getElementById('petTabs');
-  container.replaceChildren(
-    ...state.pets.map((pet) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `tab${pet.id === state.selectedId ? ' active' : ''}`;
-      btn.textContent = pet.dna.name;
-      btn.addEventListener('click', () => onSelect(pet.id));
-      return btn;
-    })
-  );
+  container.innerHTML = gameState.pets.map(p => `
+    <button class="pet-tab ${p.id === gameState.selectedId ? 'active' : ''}" data-id="${p.id}">
+      ${p.dna.name}
+    </button>
+  `).join('');
+  container.querySelectorAll('.pet-tab').forEach(btn => {
+    btn.onclick = () => onSelect(btn.dataset.id);
+  });
 }
 
-export function renderVitals(state) {
-  const pet = getSelectedPet(state);
-  for (const [label, color] of Object.entries(VITAL_COLORS)) {
-    const raw = pet.stats[label.toLowerCase()];
-    const pct = Math.round(raw);
-    document.getElementById(`val${label}`).textContent = `${pct}%`;
-    const bar = document.getElementById(`bar${label}`);
-    bar.style.width = `${raw}%`;
-    bar.style.background = raw < 30 ? '#e05a47' : color;
-  }
-  document.getElementById('hudSelected').textContent = `${pet.dna.name} · ${pet.runtime.state.replace('_', ' ')}`;
+export function updateUI(gameState) {
+  const pet = getSelectedPet(gameState);
+  const s = pet.stats;
+  const setBar = (id, val, color) => {
+    document.getElementById('val' + id).textContent = Math.round(val) + '%';
+    const el = document.getElementById('bar' + id);
+    el.style.width = val + '%';
+    el.style.background = val < 30 ? '#ff6b6b' : color;
+  };
+  setBar('Hunger', s.hunger, '#ff9f1c');
+  setBar('Energy', s.energy, '#4ecdc4');
+  setBar('Hygiene', s.hygiene, '#4ea8de');
+  setBar('Happiness', s.happiness, '#ff6b6b');
+  document.getElementById('hudSelected').textContent = `Selected: ${pet.dna.name} (${pet.runtime.state})`;
 }
 
-export function renderPersonality(state) {
-  const pet = getSelectedPet(state);
-  const container = document.getElementById('personalityContainer');
-  container.innerHTML = PERSONALITY_AXES.map(
-    (axis) => `
-      <div>
-        <div class="trait-labels"><span>${axis.low}</span><span>${axis.high}</span></div>
-        <div class="trait-track">
-          <div class="trait-marker" style="left:${pet.personality[axis.key]}%"></div>
-        </div>
-      </div>
-    `
-  ).join('');
+export function renderPersonality(gameState) {
+  const pet = getSelectedPet(gameState);
+  const traits = [
+    { key: 'social', left: 'Shy', right: 'Outgoing' },
+    { key: 'energy', left: 'Chill', right: 'Hyper' },
+    { key: 'chaos', left: 'Sweet', right: 'Chaotic' },
+    { key: 'logic', left: 'Goofy', right: 'Logical' },
+    { key: 'neatness', left: 'Messy', right: 'Neat' }
+  ];
+  document.getElementById('personalityContainer').innerHTML = traits.map(t => `
+    <div class="trait-row">
+      <div class="trait-ends"><span>${t.left}</span><span>${t.right}</span></div>
+      <div class="trait-bar"><div class="trait-pip" style="left:${pet.personality[t.key]}%"></div></div>
+    </div>
+  `).join('');
 }
 
-export function renderPhrases(state) {
-  const pet = getSelectedPet(state);
-  document.getElementById('phraseList').textContent = `Phrases: ${pet.catchphrases.join(', ')}`;
-}
-
-export function renderRelations(state) {
+export function renderRelations(gameState) {
   const container = document.getElementById('relationLog');
-  const rows = [];
-  for (let i = 0; i < state.pets.length; i++) {
-    for (let j = i + 1; j < state.pets.length; j++) {
-      const a = state.pets[i];
-      const b = state.pets[j];
-      const rel = getPairRelation(state, a.id, b.id);
-      const row = document.createElement('div');
-      row.className = 'feed-row';
-      row.innerHTML = `<span>${a.dna.name} &amp; ${b.dna.name}</span><span>${describeRelation(rel)} (${Math.round(rel.affection)} / ${Math.round(rel.rivalry)})</span>`;
-      rows.push(row);
+  const pairs = [];
+  for (let i = 0; i < gameState.pets.length; i++) {
+    for (let j = i + 1; j < gameState.pets.length; j++) {
+      const a = gameState.pets[i];
+      const b = gameState.pets[j];
+      const rel = getRelation(gameState, a.id, b.id);
+      pairs.push(`
+        <div class="rel-item">
+          <span><strong>${a.dna.name}</strong> & <strong>${b.dna.name}</strong></span>
+          <span>${getRelationLabel(rel)} (${rel.affection}♥ / ${rel.rivalry}⚔)</span>
+        </div>
+      `);
     }
   }
-  if (!rows.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted-text';
-    empty.textContent = 'Add another islander to track relationships.';
-    container.replaceChildren(empty);
-    return;
-  }
-  container.replaceChildren(...rows);
+  container.innerHTML = pairs.length ? pairs.join('') : '<div class="empty-hint">Add another islander to spark relationships!</div>';
 }
 
-export function renderLogs(state) {
-  const container = document.getElementById('memoryLog');
-  container.replaceChildren(
-    ...state.logs.map((entry) => {
-      const item = document.createElement('div');
-      item.className = 'log-entry';
-      const time = document.createElement('span');
-      time.className = 'log-time';
-      time.textContent = entry.time;
-      const body = document.createTextNode(entry.text);
-      item.append(time, body);
-      return item;
-    })
-  );
+export function renderMemories(gameState) {
+  document.getElementById('memoryLog').innerHTML = gameState.memories.map(m => `
+    <div class="memory-item">
+      <span class="memory-time">${m.time}</span>
+      ${m.text}
+    </div>
+  `).join('');
 }
 
-export function renderSelectedPet(state, onSelect) {
-  renderTabs(state, onSelect);
-  renderVitals(state);
-  renderPersonality(state);
-  renderPhrases(state);
+export function renderPhrases(gameState) {
+  const pet = getSelectedPet(gameState);
+  document.getElementById('phraseList').textContent = 'Vocab: ' + pet.catchphrases.join(' • ');
 }
 
-export function bindAppearanceModal(state, onSave) {
-  const dialog = document.getElementById('creatorModal');
-  const form = document.getElementById('creatorForm');
-  const preview = document.getElementById('previewCanvas');
-  const pCtx = preview.getContext('2d');
+export function renderSelectedPetUI(gameState, onSelect) {
+  renderPetTabs(gameState, onSelect);
+  updateUI(gameState);
+  renderPersonality(gameState);
+  renderPhrases(gameState);
+}
 
-  const fields = {
-    name: document.getElementById('dnaName'),
-    color: document.getElementById('dnaColor'),
-    body: document.getElementById('dnaBody'),
-    ears: document.getElementById('dnaEars'),
-    eyes: document.getElementById('dnaEyes'),
-    mouth: document.getElementById('dnaMouth'),
-    scaleX: document.getElementById('dnaScaleX'),
-    scaleY: document.getElementById('dnaScaleY')
-  };
+// --- DNA CREATOR MODAL ---
+export function setupCreatorModal(gameState, onSaved) {
+  const modal = document.getElementById('creatorModal');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const previewCtx = previewCanvas.getContext('2d');
 
-  function readDraft() {
-    const current = getSelectedPet(state).dna;
+  function getDraftDNA() {
+    const base = getSelectedPet(gameState).dna;
     return {
-      ...current,
-      name: fields.name.value.trim() || current.name,
-      color: fields.color.value,
-      body: fields.body.value,
-      ears: fields.ears.value,
-      eyes: fields.eyes.value,
-      mouth: fields.mouth.value,
-      scaleX: Number(fields.scaleX.value),
-      scaleY: Number(fields.scaleY.value)
+      ...base,
+      name: document.getElementById('dnaName').value.trim() || base.name,
+      color: document.getElementById('dnaColor').value,
+      body: document.getElementById('dnaBody').value,
+      ears: document.getElementById('dnaEars').value,
+      eyes: document.getElementById('dnaEyes').value,
+      mouth: document.getElementById('dnaMouth').value,
+      scaleX: parseFloat(document.getElementById('dnaScaleX').value),
+      scaleY: parseFloat(document.getElementById('dnaScaleY').value)
     };
   }
 
-  function paintPreview() {
-    pCtx.clearRect(0, 0, preview.width, preview.height);
-    drawPet(pCtx, 90, 96, readDraft(), 0, false, false, false);
+  function renderPreview() {
+    previewCtx.clearRect(0, 0, 180, 180);
+    drawPet(previewCtx, 90, 96, getDraftDNA(), 0, false, false, false);
   }
 
-  document.getElementById('btnOpenCreator').addEventListener('click', () => {
-    const pet = getSelectedPet(state);
-    const dna = pet.dna;
-    document.getElementById('modalTargetName').textContent = `Editing ${dna.name}`;
-    fields.name.value = dna.name;
-    fields.color.value = dna.color;
-    fields.body.value = dna.body;
-    fields.ears.value = dna.ears;
-    fields.eyes.value = dna.eyes;
-    fields.mouth.value = dna.mouth;
-    fields.scaleX.value = dna.scaleX;
-    fields.scaleY.value = dna.scaleY;
-    paintPreview();
-    dialog.showModal();
+  document.getElementById('btnOpenCreator').onclick = () => {
+    const pet = getSelectedPet(gameState);
+    const d = pet.dna;
+    document.getElementById('modalTargetName').textContent = d.name;
+    document.getElementById('dnaName').value = d.name;
+    document.getElementById('dnaColor').value = d.color;
+    document.getElementById('dnaBody').value = d.body;
+    document.getElementById('dnaEars').value = d.ears;
+    document.getElementById('dnaEyes').value = d.eyes;
+    document.getElementById('dnaMouth').value = d.mouth;
+    document.getElementById('dnaScaleX').value = d.scaleX;
+    document.getElementById('dnaScaleY').value = d.scaleY;
+    renderPreview();
+    modal.showModal();
+  };
+
+  ['dnaName', 'dnaColor', 'dnaBody', 'dnaEars', 'dnaEyes', 'dnaMouth', 'dnaScaleX', 'dnaScaleY'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderPreview);
   });
 
-  Object.values(fields).forEach((input) => input.addEventListener('input', paintPreview));
-  document.getElementById('btnCancelCreator').addEventListener('click', () => dialog.close());
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const pet = getSelectedPet(state);
-    pet.dna = readDraft();
-    dialog.close();
-    onSave(pet);
-  });
+  document.getElementById('btnCloseCreator').onclick = () => modal.close();
+  document.getElementById('btnSaveDNA').onclick = () => {
+    const pet = getSelectedPet(gameState);
+    pet.dna = getDraftDNA();
+    modal.close();
+    onSaved(pet);
+  };
 }
