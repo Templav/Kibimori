@@ -5,11 +5,9 @@ import { getSeasonName, tickClock } from './core/clock.js';
 import { eventBus } from './core/events.js';
 import { preloadAllRigs } from './core/rigStore.js';
 import { getSettings, loadSettings } from './core/settings.js';
-import { getCurrentUser } from './account/accountManager.js';
 import { createDefaultState, getSelectedPet, loadGame, pushMemory, saveGame } from './core/state.js';
 import { createMultiplayerSession } from './coop/multiplayer.js';
 import { ensureAuctionHouse, tickAuctionHouse } from './economy/auctionHouse.js';
-import { claimIncomingParcels, receiveIncomingTrade } from './economy/trading.js';
 import { unequipSlot, useBackpackItemOnPet } from './economy/backpack.js';
 import { handleShiftInput } from './jobs/shifts.js';
 import { createMapNavigator, getPetsInScene } from './map/scenes.js';
@@ -43,8 +41,6 @@ import { renderJobOverlay } from './ui/jobOverlay.js';
 import { setupMainMenu } from './ui/mainMenu.js';
 import { setupMapNav } from './ui/mapNav.js';
 import { setupMarketModal } from './ui/marketModal.js';
-import { setupProfileModal } from './ui/profileModal.js';
-import { setupTradeModal } from './ui/tradeModal.js';
 import { renderFoodAndJobs } from './ui/panels.js';
 import { setupProgressionModal } from './ui/progressionModal.js';
 import { clearSparMatch, setFighterMoveInput, startSparMatch, tickSparMatch, triggerFighterAction } from './combat/fighterEngine.js';
@@ -81,7 +77,6 @@ function initAllSubsystems(st) {
   ensureCommunity(st);
   ensureWorldProgress(st);
   ensureCasinoState(st);
-  claimIncomingParcels(st);
 }
 initAllSubsystems(gameState);
 
@@ -132,31 +127,6 @@ const multiplayer = createMultiplayerSession({
     if (mainMenu) mainMenu.updateRoomBadge();
     renderClockHUD(gameState);
   },
-  onTradeMessage: (payload) => {
-    if (payload?.kind === 'GIFT_SENT') {
-      if (claimIncomingParcels(gameState) > 0) {
-        refreshAll();
-        saveGame(gameState);
-      }
-    } else if (payload?.kind === 'TRADE_OFFER' && payload.trade) {
-      if (receiveIncomingTrade(gameState, payload.trade)) {
-        refreshAll();
-        tradeModal?.refreshIfOpen();
-      }
-    } else if (payload?.kind === 'TRADE_ACCEPTED') {
-      if (claimIncomingParcels(gameState) > 0) {
-        refreshAll();
-        saveGame(gameState);
-      }
-    }
-  }
-});
-
-const tradeModal = setupTradeModal({
-  getState: () => gameState,
-  multiplayer,
-  refreshAll,
-  saveGame
 });
 
 function getMentorInfo() {
@@ -486,7 +456,6 @@ const { updateKeyboardPan } = bindGameInputs({
   openSportsLobby,
   openCourseLobby,
   openCasinoLobby,
-  openTradeModal: (t) => tradeModal.open(t),
   openProfileModal: (t) => profileModal.open(t)
 });
 

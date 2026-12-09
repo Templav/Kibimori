@@ -1,5 +1,6 @@
 import { playUiClick, speak, toggleSound } from '../core/audio.js';
 import { showQuickTutorial } from './tutorialModal.js';
+import { showBackendPendingModal } from './backendPendingModal.js';
 import { toggleSleepVote } from '../core/clock.js';
 import { STARTER_PRESETS, createPetRecord } from '../core/petSchema.js';
 import { matchesBind } from '../core/settings.js';
@@ -66,7 +67,7 @@ export function bindGameInputs({
   document.getElementById('btnOpenProg').onclick = () => openProgression('skills');
   document.getElementById('btnOpenMarket').onclick = () => marketModal.open('market');
   document.getElementById('btnOpenAuction').onclick = () => marketModal.open('auction');
-  document.getElementById('btnOpenTrade').onclick = () => openTradeModal('gift');
+  document.getElementById('btnOpenTrade').onclick = () => showBackendPendingModal('Gift / Trade');
   document.getElementById('btnOpenProfile').onclick = () => openProfileModal('profile');
   document.getElementById('btnOpenTutorial').onclick = () => showQuickTutorial();
   document.getElementById('btnQuickMarket').onclick = () => marketModal.open('market');

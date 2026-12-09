@@ -1,12 +1,6 @@
 import { UI_SFX_PACKS, applyAudioSettings, playUiClick } from '../core/audio.js';
-import {
-  getCurrentUser,
-  getRecoveryHint,
-  signInAccount,
-  signOutAccount,
-  signUpAccount
-} from '../core/auth.js';
 import { CREDITS_DATA } from '../core/creditsData.js';
+import { showBackendPendingModal } from './backendPendingModal.js';
 import {
   DEFAULT_KEYBINDS,
   KEYBIND_META,
@@ -193,11 +187,19 @@ export function setupMainMenu({
           }
         </div>
 
+                <div class="account-strip">
+          <span>👤 Account System</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="tiny-btn backend-pending-btn" id="mmPendingSignIn">Sign In</button>
+            <button type="button" class="tiny-btn backend-pending-btn" id="mmPendingSignUp">Sign Up</button>
+          </div>
+        </div>
+
         <div class="menu-btn-stack">
           ${hasEnteredOnce ? `<button class="primary menu-big-btn" id="mmResume">▶ Resume Island</button>` : ''}
           <button class="${hasEnteredOnce ? 'teal' : 'primary'} menu-big-btn" id="mmPlay">🎮 Play</button>
           <button class="menu-big-btn" id="mmSettings">⚙️ Settings (Video, Audio &amp; Keybinds)</button>
-          <button class="secondary menu-big-btn" id="mmFeedback">🐞 Report Bug / Feedback</button>
+          <button type="button" class="secondary menu-big-btn backend-pending-btn" id="mmFeedback">🐞 Report Bug / Feedback</button>
           <button class="menu-big-btn" id="mmCredits">📜 Credits</button>
         </div>
         <div class="menu-foot-tip">v${GAME_VERSION} · Progress is saved automatically per account.</div>
@@ -224,6 +226,9 @@ export function setupMainMenu({
       };
       document.getElementById('mmFeedback').onclick = () => { playUiClick(540); view = 'feedback'; feedback = ''; render(); };
       document.getElementById('mmCredits').onclick = () => { playUiClick(520); view = 'credits'; feedback = ''; render(); };
+      document.getElementById('mmPendingSignIn')?.addEventListener('click', () => showBackendPendingModal('Sign In'));
+      document.getElementById('mmPendingSignUp')?.addEventListener('click', () => showBackendPendingModal('Sign Up'));
+      document.getElementById('mmFeedback').onclick = () => showBackendPendingModal('Bug / Feedback Report');
       return;
     }
 

@@ -1,4 +1,3 @@
-import { getCurrentUser } from './auth.js';
 import { createInitialClock } from './clock.js';
 import { eventBus } from './events.js';
 import { createPetRecord } from './petSchema.js';
