@@ -1,7 +1,6 @@
 # Kibimori
 
 **Default Branch:** `main` (Includes `pre-alpha-0.5.2` Static Front-End & Backend Gating)  
-**Local Server:** `http://localhost:5500`  
 **Last Updated:** 2026-12-10
 
 ---
