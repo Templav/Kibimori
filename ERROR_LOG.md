@@ -25,3 +25,10 @@ Engineering log of issues, root causes, fixes, and verification steps for **Kibi
 - **Root Cause:** Directories and target files already existed on disk.
 - **Resolution:** Audited existing files with `Get-ChildItem` and used `New-Item -ItemType Directory -Force` for folders.
 - **Verification:** Confirmed all expected paths under `C:\Projects\Kibimori` via `Get-ChildItem`.
+## ERR-004: Missing `/favicon.ico` Request on Local Server
+- **Date:** 2026-12-09
+- **Environment:** Python `http.server` on port `5500`, browser request to `/`
+- **Symptom:** Server logged `GET /favicon.ico HTTP/1.1" 404 -`.
+- **Root Cause:** No favicon asset or `<link rel="icon">` was defined in `index.html`.
+- **Resolution:** Benign for local testing; optional `<link rel="icon" href="data:,">` or SVG icon can be added later to silence the 404.
+- **Verification:** Confirmed all game HTML, CSS, and JS modules returned `200`/`304` and rendered properly.

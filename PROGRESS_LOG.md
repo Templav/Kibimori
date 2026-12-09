@@ -1,4 +1,4 @@
-# Kibimori Progress Log
+﻿# Kibimori Progress Log
 
 Milestone and task progress tracker for **Kibimori**.
 
@@ -19,15 +19,14 @@ Milestone and task progress tracker for **Kibimori**.
   - Initialized `README.md`, `.gitignore`, and `DEVLOG.md`.
 
 ## Milestone 2: v0.2.0 Modular Split & Multi-Pet Social Sandbox
-- **Status:** In Progress
+- **Status:** Completed
 - **Date:** 2026-12-09
 - **Completed:**
-  - Created `css/` and `js/` directories and module files (`styles.css`, `main.js`, `storage.js`, `audio.js`, `ai.js`, `renderer2d.js`, `ui.js`).
-  - Added `ERROR_LOG.md` and `PROGRESS_LOG.md` for engineering and milestone tracking.
-- **Remaining:**
-  - Populate module files and `index.html`, test via local HTTP server (`python -m http.server 5500`), and push `v0.2.0` commit.
+  - Split layout and logic across `css/styles.css` and `js/` ES modules (`main.js`, `storage.js`, `audio.js`, `ai.js`, `renderer2d.js`, `ui.js`).
+  - Added multi-pet cast, click/tab selection, social chats/squabbles, pair `affection`/`rivalry`, and catchphrase contagion.
+  - Verified local serving (`python -m http.server 5500`) and pushed commits to `Templav/Kibimori`.
 
 ## Upcoming Milestones (Planned)
 - **v0.3.0:** Friendly competitive mini-games and island events.
-- **v0.4.0:** Seamless 2D ↔ 3D rendering toggle and touch-up editor.
+- **v0.4.0:** Seamless 2D <-> 3D rendering toggle and touch-up editor.
 - **v0.5.0:** Room-code multiplayer islands.
