@@ -1,6 +1,7 @@
 import { UI_SFX_PACKS, applyAudioSettings, playUiClick } from '../core/audio.js';
-import { CREDITS_DATA } from '../core/creditsData.js';
+import { downloadSaveFile } from '../core/state.js';
 import { showBackendPendingModal } from './backendPendingModal.js';
+import { CREDITS_DATA } from '../core/creditsData.js';
 import {
   DEFAULT_KEYBINDS,
   KEYBIND_META,
@@ -8,6 +9,14 @@ import {
   getSettings,
   saveSettings
 } from '../core/settings.js';
+
+// --- Backend-gated stubs ---
+const getCurrentUser = () => null;
+const signUpAccount = () => ({ ok: false, pending: true });
+const signInAccount = () => ({ ok: false, pending: true });
+const signOutAccount = () => ({ ok: false, pending: true });
+const getRecoveryHint = () => ({ ok: false, pending: true });
+// --- End backend-gated stubs ---
 
 const FEEDBACK_STORAGE_KEY = 'kibimori_feedback_v1';
 const FEEDBACK_META_KEY = 'kibimori_feedback_meta_v1';
@@ -175,23 +184,11 @@ export function setupMainMenu({
         </div>
 
         <div class="account-strip">
-          ${
-            user
-              ? `<span>👤 Signed in as <strong>${user.username}</strong> <small>(${user.email})</small></span>
-                 <button class="tiny-btn" id="mmSignOut">Sign Out</button>`
-              : `<span>👤 Playing as <strong>Guest</strong> <small>(Sign in to keep separate player saves)</small></span>
-                 <div style="display:flex;gap:6px;">
-                   <button class="tiny-btn primary" id="mmGoSignIn">Sign In</button>
-                   <button class="tiny-btn secondary" id="mmGoSignUp">Sign Up</button>
-                 </div>`
-          }
-        </div>
-
-                <div class="account-strip">
-          <span>👤 Account System</span>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="tiny-btn backend-pending-btn" id="mmPendingSignIn">Sign In</button>
-            <button type="button" class="tiny-btn backend-pending-btn" id="mmPendingSignUp">Sign Up</button>
+          <span>👤 Playing as <strong>Guest</strong> <small>(Accounts &amp; cloud saves coming soon)</small></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="tiny-btn primary backend-pending-btn" id="mmGoSignIn">Sign In</button>
+            <button type="button" class="tiny-btn secondary backend-pending-btn" id="mmGoSignUp">Sign Up</button>
+            <button type="button" class="tiny-btn secondary" id="mmDownloadSave">💾 Download Save</button>
           </div>
         </div>
 
@@ -206,8 +203,8 @@ export function setupMainMenu({
       `;
 
       document.getElementById('mmResume')?.addEventListener('click', () => { playUiClick(600); closeMenu(); });
-      document.getElementById('mmGoSignIn')?.addEventListener('click', () => { playUiClick(540); view = 'signin'; feedback = ''; render(); });
-      document.getElementById('mmGoSignUp')?.addEventListener('click', () => { playUiClick(540); view = 'signup'; feedback = ''; render(); });
+      document.getElementById('mmGoSignIn')?.addEventListener('click', () => showBackendPendingModal('Sign In'));
+      document.getElementById('mmGoSignUp')?.addEventListener('click', () => showBackendPendingModal('Sign Up'));
       document.getElementById('mmSignOut')?.addEventListener('click', () => {
         playUiClick(460);
         signOutAccount();
@@ -224,11 +221,11 @@ export function setupMainMenu({
         feedback = '';
         render();
       };
-      document.getElementById('mmFeedback').onclick = () => { playUiClick(540); view = 'feedback'; feedback = ''; render(); };
+      document.getElementById('mmFeedback')?.addEventListener('click', () => showBackendPendingModal('Bug / Feedback Report'));
       document.getElementById('mmCredits').onclick = () => { playUiClick(520); view = 'credits'; feedback = ''; render(); };
       document.getElementById('mmPendingSignIn')?.addEventListener('click', () => showBackendPendingModal('Sign In'));
       document.getElementById('mmPendingSignUp')?.addEventListener('click', () => showBackendPendingModal('Sign Up'));
-      document.getElementById('mmFeedback').onclick = () => showBackendPendingModal('Bug / Feedback Report');
+      document.getElementById('mmFeedback')?.addEventListener('click', () => showBackendPendingModal('Bug / Feedback Report'));
       return;
     }
 
@@ -755,6 +752,7 @@ export function setupMainMenu({
     }
   }
 
+  document.getElementById('mmDownloadSave')?.addEventListener('click', () => { playUiClick(560); downloadSaveFile(); });
   render();
   return { openMenu, closeMenu, updateRoomBadge };
 }

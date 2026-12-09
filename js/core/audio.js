@@ -1,3 +1,23 @@
+let __kibimoriGestureReady = false;
+let __kibimoriPendingAudioInit = false;
+if (typeof window !== 'undefined') {
+  const __kibimoriOnGesture = () => {
+    if (__kibimoriGestureReady) return;
+    __kibimoriGestureReady = true;
+    if (__kibimoriPendingAudioInit && typeof applyAudioSettings === "function") {
+      __kibimoriPendingAudioInit = false;
+      try { applyAudioSettings(); } catch {}
+    }
+  };
+  window.addEventListener('pointerdown', __kibimoriOnGesture, { capture: true, passive: true });
+  window.addEventListener('keydown', __kibimoriOnGesture, { capture: true, passive: true });
+}
+let __kibimoriUserGestureSeen = false;
+if (typeof window !== 'undefined') {
+  const markGesture = () => { __kibimoriUserGestureSeen = true; };
+  window.addEventListener('pointerdown', markGesture, { passive: true });
+  window.addEventListener('keydown', markGesture, { passive: true });
+}
 import { getSettings, saveSettings } from './settings.js';
 
 export const UI_SFX_PACKS = [
@@ -195,7 +215,7 @@ if (typeof window !== 'undefined') {
   const unlock = () => {
     unlocked = true;
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'suspended') (__kibimoriUserGestureSeen ? (__kibimoriGestureReady ? ctx.resume().catch(() => {}) : Promise.resolve()) : Promise.resolve()).catch(() => {});
     startAmbientLoop();
     initExternalAudioLibs();
   };
@@ -214,7 +234,7 @@ export function toggleSound() {
   if (!settings.audio.muted) {
     unlocked = true;
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'suspended') (__kibimoriUserGestureSeen ? (__kibimoriGestureReady ? ctx.resume().catch(() => {}) : Promise.resolve()) : Promise.resolve()).catch(() => {});
     startAmbientLoop();
   }
   syncExternalVolumes();
@@ -222,9 +242,10 @@ export function toggleSound() {
 }
 
 export function applyAudioSettings() {
+  if (!__kibimoriGestureReady) { __kibimoriPendingAudioInit = true; return; }
   if (!getSettings().audio.muted && unlocked) {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'suspended') (__kibimoriUserGestureSeen ? (__kibimoriGestureReady ? ctx.resume().catch(() => {}) : Promise.resolve()) : Promise.resolve()).catch(() => {});
     startAmbientLoop();
   }
   syncExternalVolumes();

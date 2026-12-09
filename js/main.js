@@ -1,3 +1,4 @@
+import { showBackendPendingModal } from './ui/backendPendingModal.js';
 import { loadManifestAssets } from './assets/assetLoader.js';
 import { isSoundEnabled, speak } from './core/audio.js';
 import { createCamera } from './core/camera.js';
@@ -67,6 +68,11 @@ import {
 } from './ui/sportsOverlay.js';
 import { renderZoneBar } from './ui/zoneBar.js';
 import { ensureWorldProgress, tickApartmentRest, tickFarmPlots } from './world/zoneActivities.js';
+
+// --- Backend-gated stubs ---
+const setupProfileModal = () => ({ open: () => showBackendPendingModal('Profile & Friends'), close: () => {}, refresh: () => {} });
+// --- End backend-gated stubs ---
+
 
 loadSettings();
 let gameState = loadGame(null);

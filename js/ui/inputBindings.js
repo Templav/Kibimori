@@ -67,8 +67,8 @@ export function bindGameInputs({
   document.getElementById('btnOpenProg').onclick = () => openProgression('skills');
   document.getElementById('btnOpenMarket').onclick = () => marketModal.open('market');
   document.getElementById('btnOpenAuction').onclick = () => marketModal.open('auction');
-  document.getElementById('btnOpenTrade').onclick = () => showBackendPendingModal('Gift / Trade');
-  document.getElementById('btnOpenProfile').onclick = () => openProfileModal('profile');
+  const _btn_btnOpenTrade = document.getElementById('btnOpenTrade'); if (_btn_btnOpenTrade) _btn_btnOpenTrade.onclick = () => showBackendPendingModal('Gift / Trade');
+  const _btn_btnOpenProfile = document.getElementById('btnOpenProfile'); if (_btn_btnOpenProfile) _btn_btnOpenProfile.onclick = () => openProfileModal('profile');
   document.getElementById('btnOpenTutorial').onclick = () => showQuickTutorial();
   document.getElementById('btnQuickMarket').onclick = () => marketModal.open('market');
 

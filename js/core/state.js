@@ -11,8 +11,7 @@ const GUEST_SAVE_KEY = 'kibimori_save_v4';
 const LEGACY_KEYS = ['kibimori_save_v3', 'kibimori_save_v2', 'kibimori_save_v1', 'kibimori_save', 'kibimoriState'];
 
 function getActiveSaveKey(accountId = null) {
-  const id = accountId || getCurrentUser()?.id;
-  return id ? `${GUEST_SAVE_KEY}_${id}` : GUEST_SAVE_KEY;
+  return accountId ? ` ${GUEST_SAVE_KEY}_ ` : GUEST_SAVE_KEY;
 }
 
 function initPetExtras(pet) {
@@ -213,4 +212,54 @@ export function pushMemory(gameState, text) {
   gameState.memories.unshift({ time, text });
   if (gameState.memories.length > 45) gameState.memories.length = 45;
   eventBus.emit('memory:added', { time, text });
+}
+
+export function downloadSaveFile(state = null, customFilename = null) {
+  let snapshot = state;
+  if (!snapshot) {
+    try {
+      snapshot = typeof loadGame === 'function' ? loadGame() : createDefaultState();
+    } catch {
+      snapshot = createDefaultState();
+    }
+  }
+
+  let activeGuest = 'Guest';
+  try {
+    const rawGuest = localStorage.getItem('kibimori_active_guest_v1');
+    if (rawGuest && rawGuest.trim()) activeGuest = rawGuest.trim();
+  } catch {
+    // Ignore storage errors
+  }
+
+  const payload = {
+    game: 'Kibimori',
+    version: '0.5.2-pre-alpha',
+    storageMode: 'local-guest-export',
+    exportedAt: new Date().toISOString(),
+    guestProfile: activeGuest,
+    state: snapshot
+  };
+
+  const jsonText = JSON.stringify(payload, null, 2);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const safeGuest = activeGuest.toLowerCase().replace(/[^a-z0-9_-]+/g, '_') || 'guest';
+  const filename = customFilename || `kibimori-save-${safeGuest}-${stamp}.json`;
+
+  if (typeof document === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+    return { ok: false, filename, json: jsonText };
+  }
+
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  return { ok: true, filename, bytes: blob.size };
 }
