@@ -1,0 +1,24 @@
+{
+  "render": {
+    "imageSmoothing": true,
+    "imageSmoothingQuality": "high"
+  },
+  "world": {
+    "width": 2400,
+    "height": 1600,
+    "tileSize": 48,
+    "baseMap": null,
+    "foregroundCanopy": null
+  },
+  "props": {
+    "farmhouse": null,
+    "tree": null,
+    "lantern": null
+  },
+  "music": {
+    "day_clear": { "src": null, "bpm": 108, "loopStart": 0.0 },
+    "sunset": { "src": null, "bpm": 96, "loopStart": 0.0 },
+    "night": { "src": null, "bpm": 82, "loopStart": 0.0 },
+    "shift_rush": { "src": null, "bpm": 140, "loopStart": 0.0 }
+  }
+}

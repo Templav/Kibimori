@@ -1,0 +1,15 @@
+{
+  "description": "Drop SFXMint CC0 hotlinked URLs or local assets/audio/*.ogg files here to override any cue. Null entries automatically use plinkfx / uisfx WebAudio synthesis.",
+  "cues": {
+    "coin": null,
+    "jump": null,
+    "hit": null,
+    "parry": null,
+    "level-up": null,
+    "slot-spin": null,
+    "slot-stop": null,
+    "jackpot": null,
+    "roulette-tick": null,
+    "cheer": null
+  }
+}

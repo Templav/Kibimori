@@ -1,0 +1,8 @@
+# Kibimori — Completed Master Build
+
+All 5 core phases are implemented and verified:
+- [x] **Phase 1 — Shared Sandbox Hub, Skills, Class Tree & Community Board:** Expanded Hub (`2400x1600`), dedicated zones (`Apartments`, `Farmstead`, `Forest`, `Mines`, `Silver Lake`, `Town Kitchen`, `Plaza`, `Berry Grove`), zone-accurate pet presence, 8 SkyBlock-style skills, Class Specialization Tree with complements, soft conflicts, passive learning & Friend Mentor buffs, and Community Build Board.
+- [x] **Phase 2 — Freeform Custom-Joint Drawing Studio:** Add/remove/parent arbitrary joints (`Head`, `Torso`, `Arm`, `Hand`, `Leg`, `Foot`, `Tail`, `Wing`, `Custom`), adaptive silhouette auto-rigger, quick non-humanoid skeleton presets, live hierarchical animation & IndexedDB storage.
+- [x] **Phase 3 — Friendly Pet Fighter Dojo:** Smash/Street Fighter-style sparring ring (`Light`, `Heavy`, `Block`, timed 220ms `Parry`, customizable `Ability 1`, `Ability 2`, `Ultimate`), Practice & anti-exploit Challenge Mode.
+- [x] **Phase 4 — Pet Sports Complex, Crown Gauntlet & Custom Keybinds:** Mini Football, Basketball, Volleyball, 8-Ball Pool, Fall Guys-style Obstacle Course, and full custom keybind remapping in Settings.
+- [x] **Phase 5 — Starlight Casino Lounge & Hybrid Audio:** Slots, 19-pocket Roulette, Derby Race Wagering with daily profit/wager caps, and hybrid `plinkfx` + `uisfx` (12 selectable UI sound packs) + `assets/sounds.json` (SFXMint/custom audio) engine.

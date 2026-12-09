@@ -8,138 +8,263 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <div class="stage-root">
+    <canvas id="islandCanvas"></canvas>
 
-  <header>
-    <div class="brand">
-      <h1>🏝️ Kibimori</h1>
-      <span class="badge">v0.3</span>
+    <!-- MAIN MENU OVERLAY (Live Island Backdrop behind it!) -->
+    <div id="mainMenuOverlay" class="main-menu-overlay">
+      <div class="main-menu-card" id="menuPanelBody"></div>
     </div>
-    <div class="header-actions">
-      <div class="coin-pill" id="hudCoins">🪙 120</div>
-      <button class="teal" id="btnAddPet">+ Islander (25c)</button>
-      <button id="btnSound">🔊 ON</button>
-      <button class="secondary" id="btnOpenCreator">🧬 DNA</button>
-      <button id="btnReset">♻️ Reset</button>
-    </div>
-  </header>
 
-  <main>
-    <!-- LEFT PANEL: Vitals, Food, Care & Shifts -->
-    <section class="panel">
-      <div class="section-head">
-        <h2>Islander</h2>
-        <span class="mood-chip" id="tasteSummary">Steady</span>
+    <!-- TOP FLOATING HUD -->
+    <header class="top-hud">
+      <div class="hud-cluster">
+        <button id="btnOpenMainMenu" title="Main Menu, Multiplayer, Settings & Credits">☰ Menu</button>
+        <div class="map-nav-pill">
+          <button class="tiny-btn" id="btnMapBack" title="Previous Map">←</button>
+          <button class="tiny-btn" id="btnMapForward" title="Next Map">→</button>
+          <select id="mapSelect" class="map-select" title="Jump between island maps"></select>
+        </div>
+        <div class="pill" id="hudClock">Day 1 · Spring · 08:00 · Clear</div>
+        <div class="pill coins" id="hudCoins">🪙 150</div>
+        <div class="pill subtle" id="hudRoomBadge" hidden>🌐 Solo</div>
       </div>
+
+      <div class="hud-cluster">
+        <button id="btnOpenMarket">🛒 Market</button>
+        <button id="btnOpenAuction">🔨 Auction</button>
+        <button class="teal" id="btnOpenRace">🏁 Derby</button>
+        <button id="btnSleepVote" title="Available at Night (19:30) — fast-forwards when all players sleep">🌙 Sleep (0/1)</button>
+        <button class="secondary" id="btnOpenCreator">🎨 Create / Draw</button>
+        <button id="btnAddPet">+ Pet (25c)</button>
+        <button id="btnSound">🔊 ON</button>
+        <button class="primary" id="btnToggleDrawer">🎒 Bag &amp; Care</button>
+        <button id="btnReset" title="Reset island save">♻️</button>
+      </div>
+    </header>
+
+    <!-- ACTIVE MICRO-SHIFT STAGE -->
+    <div id="jobOverlay" class="job-overlay" hidden></div>
+
+    <!-- ACTIVE RACE / CHEERING STAGE -->
+    <div id="raceOverlay" class="job-overlay" hidden></div>
+
+    <!-- BOTTOM FLOATING DOCK -->
+    <nav class="bottom-dock" aria-label="Island dock">
       <div class="pet-tabs" id="petTabs"></div>
+      <div class="dock-divider"></div>
+      <div class="cam-controls">
+        <button class="icon-btn" id="btnFollowPet" title="Follow selected islander">🎯 Follow</button>
+        <button class="icon-btn" id="btnCenterIsland" title="Return to Overworld Plaza">🧭 Plaza</button>
+        <button class="icon-btn" id="btnFocusTrack" title="Enter Derby Stadium">🏁 Stadium</button>
+        <button class="icon-btn" id="btnZoomOut" title="Zoom out">−</button>
+        <button class="icon-btn" id="btnZoomIn" title="Zoom in">+</button>
+      </div>
+    </nav>
 
-      <div class="stat-group">
-        <div class="stat-row">
-          <div class="stat-label"><span>🍖 Hunger</span><span id="valHunger">80%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHunger"></div></div>
+    <!-- SLIDE-OVER INSPECTOR DRAWER -->
+    <aside class="inspector-drawer closed" id="inspectorDrawer" aria-label="Islander Inspector">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <strong id="hudSelected">Mochi • Steady</strong>
+          <small id="tasteSummary">Steady</small>
         </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>⚡ Energy</span><span id="valEnergy">85%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barEnergy"></div></div>
-        </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>🫧 Hygiene</span><span id="valHygiene">90%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHygiene"></div></div>
-        </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>💖 Happiness</span><span id="valHappiness">75%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHappiness"></div></div>
-        </div>
+        <button class="icon-btn" id="btnCloseDrawer" title="Close drawer (Esc)">✕</button>
       </div>
 
-      <h2>Food</h2>
-      <div class="food-grid" id="foodMenu"></div>
-
-      <h2>Care &amp; Shift</h2>
-      <div class="care-grid">
-        <button class="care-btn" id="actClean">🧽 Scrub <small>5c</small></button>
-        <button class="care-btn" id="actPlay">🎾 Ball <small>5c</small></button>
-        <button class="care-btn" id="actNap">💤 Nap</button>
-        <button class="care-btn" id="actWork">⚡ Shift</button>
+      <div class="drawer-tabs">
+        <button class="drawer-tab-btn active" data-tab="care">🎒 Bag &amp; Care</button>
+        <button class="drawer-tab-btn" data-tab="social">💛 Social &amp; Log</button>
       </div>
-      <select id="jobSelect" class="job-select"></select>
 
-      <h2>Phrases</h2>
-      <div class="phrase-row">
-        <input type="text" id="inputPhrase" placeholder="New catchphrase..." maxlength="24" />
-        <button id="btnTeach">Add</button>
+      <div class="drawer-body">
+        <div class="tab-pane" id="paneCare">
+          <h2>Vitals &amp; Derby Stats</h2>
+          <div class="stat-group">
+            <div class="stat-row">
+              <div class="stat-label"><span>🍖 Hunger</span><span id="valHunger">80%</span></div>
+              <div class="bar-bg"><div class="bar-fill" id="barHunger"></div></div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-label"><span>⚡ Energy</span><span id="valEnergy">85%</span></div>
+              <div class="bar-bg"><div class="bar-fill" id="barEnergy"></div></div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-label"><span>🫧 Hygiene</span><span id="valHygiene">90%</span></div>
+              <div class="bar-bg"><div class="bar-fill" id="barHygiene"></div></div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-label"><span>💖 Happiness</span><span id="valHappiness">75%</span></div>
+              <div class="bar-bg"><div class="bar-fill" id="barHappiness"></div></div>
+            </div>
+          </div>
+
+          <div class="race-stat-pill" id="petRaceStats">SPD 12 · STA 12 · GRT 10 · Wins 0</div>
+          <div class="equipped-row" id="equippedSlots"></div>
+
+          <div class="subhead-row">
+            <h2>🎒 Backpack</h2>
+            <button class="tiny-btn" id="btnQuickMarket">+ Buy</button>
+          </div>
+          <div class="filter-row" id="bagFilters">
+            <button class="tiny-btn active" data-bag="all">All</button>
+            <button class="tiny-btn" data-bag="food">Food</button>
+            <button class="tiny-btn" data-bag="item">Items</button>
+            <button class="tiny-btn" data-bag="accessory">Gear</button>
+            <button class="tiny-btn" data-bag="rare">Rare</button>
+          </div>
+          <div class="bag-grid" id="foodMenu"></div>
+
+          <h2>Care, Training &amp; Shift</h2>
+          <div class="care-grid">
+            <button class="care-btn" id="actClean">🧽 Scrub <small>5c</small></button>
+            <button class="care-btn" id="actPlay">🎾 Ball <small>5c</small></button>
+            <button class="care-btn" id="actTrain">🏃 Train Track</button>
+            <button class="care-btn" id="actNap">💤 Nap</button>
+          </div>
+          <div class="shift-row">
+            <select id="jobSelect" class="job-select"></select>
+            <button class="primary" id="actWork">⚡ Shift</button>
+          </div>
+
+          <h2>Catchphrases</h2>
+          <div class="phrase-row">
+            <input type="text" id="inputPhrase" placeholder="Teach catchphrase..." maxlength="24" />
+            <button id="btnTeach">Add</button>
+          </div>
+          <div class="phrase-list" id="phraseList"></div>
+        </div>
+
+        <div class="tab-pane" id="paneSocial" hidden>
+          <h2>Personality</h2>
+          <div id="personalityContainer" class="personality-stack"></div>
+
+          <h2>Bonds</h2>
+          <div class="rel-list" id="relationLog"></div>
+
+          <h2>Island Log</h2>
+          <div class="memory-list" id="memoryLog"></div>
+        </div>
       </div>
-      <div class="phrase-list" id="phraseList"></div>
-    </section>
+    </aside>
+  </div>
 
-    <!-- CENTER VIEWPORT: Clean 2D Island Stage -->
-    <section class="viewport-wrap">
-      <div class="hud-overlay">
-        <div class="pill-tag" id="hudSelected">Mochi • Steady</div>
-        <div class="pill-tag subtle" id="hudHint">Day • Click pet or spot</div>
+  
+  <!-- SKILLS, CLASS TREE & COMMUNITY BUILD BOARD MODAL -->
+  <dialog id="progressionModal" class="wide-modal">
+    <div class="modal-top">
+      <div>
+        <h2 class="modal-title">🏆 Skills, Classes &amp; Town Progression</h2>
+        <p class="modal-sub">Level up skills, specialize with synergies &amp; passive study, and build the town together.</p>
       </div>
-      <div id="jobOverlay" class="job-overlay" hidden></div>
-      <canvas id="islandCanvas"></canvas>
-    </section>
+      <div class="modal-top-right">
+        <span class="pill coins" id="progSpPill">✨ 2 SP</span>
+        <button class="icon-btn" id="btnCloseProg">✕</button>
+      </div>
+    </div>
 
-    <!-- RIGHT PANEL: Personality, Bonds & Log -->
-    <section class="panel">
-      <h2>Personality</h2>
-      <div id="personalityContainer" class="personality-stack"></div>
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" data-prog-tab="skills">📈 Skills</button>
+      <button class="modal-tab-btn" data-prog-tab="tree">🌿 Class Tree &amp; Passive Study</button>
+      <button class="modal-tab-btn" data-prog-tab="community">🏗️ Community Board</button>
+    </div>
 
-      <h2>Bonds</h2>
-      <div class="rel-list" id="relationLog"></div>
+    <div id="progFeedback" class="feedback-banner" hidden></div>
+    <div id="progBody" class="market-body"></div>
+  </dialog>
 
-      <h2>Island Log</h2>
-      <div class="memory-list" id="memoryLog"></div>
-    </section>
-  </main>
+  <!-- MARKETPLACE & AUCTION HOUSE MODAL -->
+  <dialog id="marketModal" class="wide-modal">
+    <div class="modal-top">
+      <div>
+        <h2 class="modal-title" id="marketModalTitle">🛒 Island Marketplace</h2>
+        <p class="modal-sub" id="marketModalSub">Stock your Backpack with food, training items, and accessories.</p>
+      </div>
+      <div class="modal-top-right">
+        <span class="pill coins" id="marketCoins">🪙 150</span>
+        <button class="icon-btn" id="btnCloseMarket">✕</button>
+      </div>
+    </div>
 
-  <!-- CREATOR MODAL -->
-  <dialog id="creatorModal">
-    <h2 class="modal-title">🧬 Pet DNA Builder</h2>
-    <p class="modal-sub">
-      Editing <strong id="modalTargetName">pet</strong>
-    </p>
-    <div class="modal-grid">
+    <div class="modal-tabs" id="marketMainTabs">
+      <button class="modal-tab-btn active" data-mode="market">🛒 Marketplace</button>
+      <button class="modal-tab-btn" data-mode="auction">🔨 Auction House</button>
+    </div>
+
+    <div id="marketFeedback" class="feedback-banner" hidden></div>
+    <div id="marketBody" class="market-body"></div>
+  </dialog>
+
+  <!-- EXPANDED CHARACTER CREATOR + FREEHAND AI DRAWING STUDIO MODAL -->
+  <dialog id="creatorModal" class="wide-modal">
+    <div class="modal-top">
+      <div>
+        <h2 class="modal-title">🎨 Pet Creator &amp; AI Drawing Studio</h2>
+        <p class="modal-sub">Customizing <strong id="modalTargetName">pet</strong></p>
+      </div>
+      <div class="modal-top-right">
+        <input type="text" id="dnaName" maxlength="16" placeholder="Pet Name" />
+        <button class="icon-btn" id="btnCloseCreator">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" data-creator-tab="modular">🧬 Modular Builder</button>
+      <button class="modal-tab-btn" data-creator-tab="draw">🖌️ Draw Anything + AI Skeleton</button>
+    </div>
+
+    <!-- TAB 1: EXPANDED MODULAR DNA -->
+    <div id="creatorPaneModular" class="modal-grid">
       <div class="preview-box">
-        <canvas id="previewCanvas" width="180" height="180"></canvas>
-        <small class="preview-caption">Live Preview</small>
+        <canvas id="previewCanvas" width="190" height="190"></canvas>
+        <button type="button" class="secondary" id="btnRandomizeDna" style="margin-top:8px;">🎲 Randomize</button>
       </div>
-      <div class="form-grid">
+      <div class="form-grid form-grid-3">
         <div class="form-field">
-          <label for="dnaName">Name</label>
-          <input type="text" id="dnaName" maxlength="16" />
-        </div>
-        <div class="form-field">
-          <label for="dnaColor">Color</label>
+          <label for="dnaColor">Primary Color</label>
           <input type="color" id="dnaColor" />
         </div>
         <div class="form-field">
-          <label for="dnaBody">Body</label>
+          <label for="dnaAccent">Accent Color</label>
+          <input type="color" id="dnaAccent" />
+        </div>
+        <div class="form-field">
+          <label for="dnaBody">Body Shape</label>
           <select id="dnaBody">
             <option value="pill">Pill</option>
             <option value="chonk">Chonk</option>
             <option value="pear">Pear</option>
             <option value="bean">Bean</option>
+            <option value="cloud">Cloud</option>
+            <option value="star">Star</option>
+            <option value="teardrop">Teardrop</option>
+            <option value="boxy">Boxy</option>
           </select>
         </div>
         <div class="form-field">
-          <label for="dnaEars">Ears</label>
+          <label for="dnaEars">Ears / Topper</label>
           <select id="dnaEars">
             <option value="none">None</option>
             <option value="bunny">Bunny</option>
             <option value="cat">Cat</option>
+            <option value="floppy">Floppy Dog</option>
+            <option value="bear">Bear</option>
             <option value="sprout">Sprout</option>
             <option value="horns">Horns</option>
+            <option value="antenna">Antennae</option>
           </select>
         </div>
         <div class="form-field">
           <label for="dnaEyes">Eyes</label>
           <select id="dnaEyes">
             <option value="dot">Dots</option>
+            <option value="sparkle">Sparkle</option>
             <option value="star">Star</option>
+            <option value="happy">Happy ^_^</option>
             <option value="sleepy">Sleepy</option>
             <option value="derp">Derp</option>
+            <option value="angry">Fierce</option>
+            <option value="cyclops">Cyclops</option>
           </select>
         </div>
         <div class="form-field">
@@ -148,8 +273,37 @@
             <option value="cat">Cat :3</option>
             <option value="smile">Smile</option>
             <option value="blep">Blep</option>
+            <option value="open">Happy Open</option>
+            <option value="fang">Lil Fang</option>
+            <option value="beak">Beak</option>
             <option value="squiggle">Wavy</option>
           </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaPattern">Markings</label>
+          <select id="dnaPattern">
+            <option value="none">None</option>
+            <option value="blush">Rosy Blush</option>
+            <option value="freckles">Freckles</option>
+            <option value="belly">Soft Belly</option>
+            <option value="stripes">Stripes</option>
+            <option value="spots">Polka Spots</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaTail">Tail / Back</label>
+          <select id="dnaTail">
+            <option value="none">None</option>
+            <option value="puff">Puff Tail</option>
+            <option value="cat_tail">Swishy Tail</option>
+            <option value="wings">Mini Wings</option>
+            <option value="fin">Shark Fin</option>
+            <option value="cape">Hero Cape</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="dnaPitch">Voice Pitch</label>
+          <input type="range" id="dnaPitch" min="180" max="580" step="10" />
         </div>
         <div class="form-field">
           <label for="dnaScaleX">Width</label>
@@ -161,9 +315,76 @@
         </div>
       </div>
     </div>
+
+        <!-- TAB 2: FREEHAND DRAWING + FREEFORM AI SKELETON STUDIO -->
+    <div id="creatorPaneDraw" hidden>
+      <div class="studio-layout">
+        <div class="studio-left">
+          <div class="studio-toolbar">
+            <button type="button" class="tiny-btn active" id="toolBrush">🖌️ Brush</button>
+            <button type="button" class="tiny-btn" id="toolEraser">🧽 Eraser</button>
+            <button type="button" class="tiny-btn" id="toolAddJoint" title="Click on canvas to place a new joint">➕ Add Joint</button>
+            <button type="button" class="tiny-btn" id="toolPin" title="Click to select or drag any joint">🦴 Move / Edit</button>
+            <button type="button" class="tiny-btn" id="toolSymmetry">🪞 Mirror</button>
+            <button type="button" class="tiny-btn" id="toolUndo">↩ Undo</button>
+            <button type="button" class="tiny-btn" id="toolClear">🗑️ Clear</button>
+          </div>
+          <div class="studio-toolbar">
+            <input type="color" id="studioColorPicker" value="#3a332c" />
+            <input type="range" id="studioBrushSize" min="3" max="28" value="10" title="Brush size" />
+            <div class="swatch-row" id="studioSwatches"></div>
+          </div>
+          <div class="studio-toolbar">
+            <select id="addJointRole" class="tiny-select" title="Joint type to place with Add Joint">
+              <option value="head">Joint: Head</option>
+              <option value="torso">Joint: Torso</option>
+              <option value="arm">Joint: Arm</option>
+              <option value="hand">Joint: Hand</option>
+              <option value="leg">Joint: Leg</option>
+              <option value="foot">Joint: Foot</option>
+              <option value="tail">Joint: Tail</option>
+              <option value="wing">Joint: Wing</option>
+              <option value="custom">Joint: Custom</option>
+            </select>
+            <select id="rigPresetSelect" class="tiny-select" title="Apply a quick skeleton layout">
+              <option value="">Quick Skeleton...</option>
+              <option value="floating_head">Floating Head (1 Joint)</option>
+              <option value="blob">Slime / Blob</option>
+              <option value="one_leg">1-Legged Hopper</option>
+              <option value="winged">Winged Flyer</option>
+              <option value="biped">Classic Biped</option>
+            </select>
+            <select id="rigWalkStyle" class="tiny-select" title="Movement style">
+              <option value="bouncy_hop">Walk: Bouncy Hop</option>
+              <option value="waddle">Walk: Waddle</option>
+              <option value="float">Walk: Float / Hover</option>
+              <option value="scurry">Walk: Scurry</option>
+            </select>
+          </div>
+          <div class="studio-canvas-wrap">
+            <canvas id="studioDrawCanvas" width="256" height="256"></canvas>
+            <canvas id="studioSkeletonCanvas" width="256" height="256"></canvas>
+          </div>
+          <div id="jointInspector" class="joint-inspector">
+            <span class="empty-hint">Click <strong>🧠 AI Auto-Rig</strong> or <strong>➕ Add Joint</strong> to place bones anywhere (even just 1 head or 1 leg!).</span>
+          </div>
+        </div>
+
+        <div class="studio-right">
+          <div class="preview-box">
+            <canvas id="studioAnimCanvas" width="180" height="180"></canvas>
+            <small class="preview-caption" id="studioAiStatus">Sketch anything, then Auto-Rig or place joints!</small>
+          </div>
+          <button type="button" class="teal" id="btnAnalyzeRig" style="width:100%;">🧠 AI Auto-Rig Skeleton</button>
+          <div class="joint-list-box" id="studioJointList"></div>
+        </div>
+      </div>
+    </div>
+
+
+
     <div class="modal-actions">
-      <button id="btnCloseCreator">Cancel</button>
-      <button class="primary" id="btnSaveDNA">Save</button>
+      <button class="primary" id="btnSaveDNA">✨ Save to Island</button>
     </div>
   </dialog>
 
