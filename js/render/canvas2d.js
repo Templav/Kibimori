@@ -1,4 +1,4 @@
-import { ISLAND_SPOTS } from '../social/spots.js';
+import { ISLAND_PATHS, ISLAND_PROPS, ISLAND_SPOTS, getTimePhase } from '../map/islandMap.js';
 
 export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) {
   ctx.save();
@@ -27,7 +27,6 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
   ctx.translate(0, hopY);
   ctx.scale(sx, sy);
 
-  // Feet
   ctx.fillStyle = '#2b2d42';
   const footOffset = isSleeping ? 0 : Math.sin(phase) * 5;
   ctx.beginPath();
@@ -35,7 +34,6 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
   ctx.ellipse(14, 30 - footOffset, 8, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ears
   ctx.fillStyle = dna.color;
   ctx.strokeStyle = '#2b2d42';
   ctx.lineWidth = 3;
@@ -65,7 +63,6 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
     ctx.fill(); ctx.stroke();
   }
 
-  // Torso
   ctx.fillStyle = dna.color;
   ctx.beginPath();
   if (dna.body === 'chonk') ctx.arc(0, 0, 34, 0, Math.PI * 2);
@@ -77,14 +74,12 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
   else ctx.roundRect(-28, -34, 56, 66, 28);
   ctx.fill(); ctx.stroke();
 
-  // Arms
   ctx.fillStyle = dna.color;
   ctx.beginPath();
   ctx.ellipse(-30, 4, 7, 11, 0.4, 0, Math.PI * 2);
   ctx.ellipse(30, 4, 7, 11, -0.4, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
-  // Eyes
   ctx.fillStyle = '#2b2d42';
   if (isSleeping) {
     ctx.beginPath();
@@ -112,7 +107,6 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
     ctx.fill();
   }
 
-  // Mouth
   ctx.beginPath();
   if (dna.mouth === 'smile') {
     ctx.arc(0, 5, 7, 0, Math.PI); ctx.stroke();
@@ -136,7 +130,6 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
 
   ctx.restore();
 
-  // Nameplate tag
   ctx.save();
   ctx.font = 'bold 11px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
@@ -145,25 +138,91 @@ export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) 
   ctx.restore();
 }
 
-export function drawIsland(ctx, w, h, gameState, ball) {
-  ctx.fillStyle = '#a8dadc';
+function drawProps(ctx, w, h, isNight) {
+  for (const prop of ISLAND_PROPS) {
+    const px = prop.nx * w;
+    const py = prop.ny * h;
+    const s = prop.scale || 1;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(s, s);
+
+    if (prop.kind === 'tree') {
+      ctx.fillStyle = '#8d5b4c';
+      ctx.fillRect(-4, -4, 8, 16);
+      ctx.fillStyle = prop.color;
+      ctx.strokeStyle = '#2b2d42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -14, 18, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else if (prop.kind === 'rock') {
+      ctx.fillStyle = prop.color;
+      ctx.strokeStyle = '#2b2d42';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 9, -0.2, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    } else if (prop.kind === 'lantern') {
+      ctx.fillStyle = '#2b2d42';
+      ctx.fillRect(-2, -16, 4, 18);
+      if (isNight) {
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, -18, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = prop.color;
+      ctx.beginPath();
+      ctx.arc(0, -18, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+export function drawIsland(ctx, w, h, gameState, ball, cycleSeconds = 0) {
+  const phase = getTimePhase(cycleSeconds);
+  const isNight = phase === 'Night';
+
+  ctx.fillStyle = isNight ? '#2b3a55' : (phase === 'Sunset' ? '#f4a261' : '#a8dadc');
   ctx.fillRect(0, 0, w, h);
 
-  ctx.fillStyle = '#faedcd';
+  ctx.fillStyle = isNight ? '#d8c3a5' : '#faedcd';
   ctx.beginPath();
   ctx.ellipse(w / 2, h / 2 + 20, w * 0.44, h * 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#b7e4c7';
+  ctx.fillStyle = isNight ? '#52796f' : '#b7e4c7';
   ctx.beginPath();
   ctx.ellipse(w / 2, h / 2 + 16, w * 0.38, h * 0.31, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Pond & Island Spots
-  ctx.fillStyle = '#4ea8de';
+  ctx.save();
+  ctx.strokeStyle = isNight ? 'rgba(216, 195, 165, 0.45)' : 'rgba(233, 216, 166, 0.85)';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  for (const [fromId, toId] of ISLAND_PATHS) {
+    const a = ISLAND_SPOTS[fromId];
+    const b = ISLAND_SPOTS[toId];
+    if (!a || !b) continue;
+    ctx.beginPath();
+    ctx.moveTo(a.nx * w, a.ny * h);
+    ctx.lineTo(b.nx * w, b.ny * h);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = isNight ? '#277da1' : '#4ea8de';
+  ctx.strokeStyle = '#2b2d42';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.ellipse(w * 0.25, h * 0.64, 42, 22, 0.2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(w * 0.25, h * 0.64, 44, 24, 0.2, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  drawProps(ctx, w, h, isNight);
 
   ctx.save();
   ctx.font = 'bold 11px Segoe UI, sans-serif';
@@ -171,11 +230,13 @@ export function drawIsland(ctx, w, h, gameState, ball) {
   for (const spot of Object.values(ISLAND_SPOTS)) {
     const sx = spot.nx * w;
     const sy = spot.ny * h;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.strokeStyle = 'rgba(43, 45, 66, 0.35)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(sx, sy, 26, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(43, 45, 66, 0.65)';
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = isNight ? '#ffffff' : 'rgba(43, 45, 66, 0.85)';
     ctx.fillText(spot.label, sx, sy + 20);
   }
   ctx.restore();
@@ -203,7 +264,9 @@ export function drawIsland(ctx, w, h, gameState, ball) {
     );
 
     if (r.state === 'WORKING' && r.job) {
-      const pct = Math.min(1, r.job.elapsed / r.job.duration);
+      const pct = r.job.phase === 'MICRO' && r.job.micro
+        ? Math.max(0, Math.min(1, r.job.micro.timeLeft / r.job.micro.duration))
+        : (r.job.roundsCleared / r.job.maxRounds);
       ctx.fillStyle = '#2b2d42';
       ctx.fillRect(r.x - 24, r.y - 68 * pet.dna.scaleY, 48, 6);
       ctx.fillStyle = '#4ecdc4';

@@ -3,28 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Kibimori — Island Sandbox</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
 
   <header>
-    <h1>🏝️ Kibimori <span class="badge">v0.3 Economy &amp; Jobs</span></h1>
+    <div class="brand">
+      <h1>🏝️ Kibimori</h1>
+      <span class="badge">v0.3</span>
+    </div>
     <div class="header-actions">
       <div class="coin-pill" id="hudCoins">🪙 120</div>
-      <button class="teal" id="btnAddPet">+ Add Islander (25c)</button>
-      <button id="btnSound">🔊 Synth: ON</button>
-      <button class="secondary" id="btnOpenCreator">🧬 Edit DNA</button>
-      <button id="btnReset">♻️ Reset Save</button>
+      <button class="teal" id="btnAddPet">+ Islander (25c)</button>
+      <button id="btnSound">🔊 ON</button>
+      <button class="secondary" id="btnOpenCreator">🧬 DNA</button>
+      <button id="btnReset">♻️ Reset</button>
     </div>
   </header>
 
   <main>
-    <!-- LEFT PANEL: Islander Vitals, Food Menu & Jobs -->
+    <!-- LEFT PANEL: Vitals, Food, Care & Shifts -->
     <section class="panel">
-      <h2>Islander &amp; Mood</h2>
+      <div class="section-head">
+        <h2>Islander</h2>
+        <span class="mood-chip" id="tasteSummary">Steady</span>
+      </div>
       <div class="pet-tabs" id="petTabs"></div>
-      <div class="taste-box" id="tasteSummary"></div>
 
       <div class="stat-group">
         <div class="stat-row">
@@ -45,58 +51,59 @@
         </div>
       </div>
 
-      <h2>Feed Food</h2>
+      <h2>Food</h2>
       <div class="food-grid" id="foodMenu"></div>
 
-      <h2>Care &amp; Jobs</h2>
+      <h2>Care &amp; Shift</h2>
       <div class="care-grid">
-        <button class="care-btn" id="actClean"><span class="icon">🧽</span>Scrub (5c)</button>
-        <button class="care-btn" id="actPlay"><span class="icon">🎾</span>Toss Ball (5c)</button>
-        <button class="care-btn" id="actNap"><span class="icon">💤</span>Toggle Nap</button>
-        <button class="care-btn" id="actWork"><span class="icon">💼</span>Work Shift</button>
+        <button class="care-btn" id="actClean">🧽 Scrub <small>5c</small></button>
+        <button class="care-btn" id="actPlay">🎾 Ball <small>5c</small></button>
+        <button class="care-btn" id="actNap">💤 Nap</button>
+        <button class="care-btn" id="actWork">⚡ Shift</button>
       </div>
       <select id="jobSelect" class="job-select"></select>
 
-      <h2>Teach Catchphrase</h2>
+      <h2>Phrases</h2>
       <div class="phrase-row">
-        <input type="text" id="inputPhrase" placeholder="e.g. Bonk! / Vibe check" maxlength="24" />
-        <button id="btnTeach">Teach</button>
+        <input type="text" id="inputPhrase" placeholder="New catchphrase..." maxlength="24" />
+        <button id="btnTeach">Add</button>
       </div>
       <div class="phrase-list" id="phraseList"></div>
     </section>
 
-    <!-- CENTER VIEWPORT: Multi-Pet Island -->
+    <!-- CENTER VIEWPORT: Clean 2D Island Stage -->
     <section class="viewport-wrap">
       <div class="hud-overlay">
-        <div class="pill-tag" id="hudSelected">Selected: Mochi</div>
-        <div class="pill-tag" id="hudHint">Click any pet to focus • Jobs pay coins</div>
+        <div class="pill-tag" id="hudSelected">Mochi • Steady</div>
+        <div class="pill-tag subtle" id="hudHint">Day • Click pet or spot</div>
       </div>
+      <div id="jobOverlay" class="job-overlay" hidden></div>
       <canvas id="islandCanvas"></canvas>
     </section>
 
-    <!-- RIGHT PANEL: Personality, Relationships & Island Log -->
+    <!-- RIGHT PANEL: Personality, Bonds & Log -->
     <section class="panel">
-      <h2>Personality Drift</h2>
+      <h2>Personality</h2>
       <div id="personalityContainer" class="personality-stack"></div>
 
-      <h2>Relationships</h2>
+      <h2>Bonds</h2>
       <div class="rel-list" id="relationLog"></div>
 
-      <h2>Island Memories &amp; Log</h2>
+      <h2>Island Log</h2>
       <div class="memory-list" id="memoryLog"></div>
     </section>
   </main>
 
-  <!-- CREATOR MODAL (Unified Pet DNA Editor) -->
+  <!-- CREATOR MODAL -->
   <dialog id="creatorModal">
-    <h2 class="modal-title">🧬 Unified Pet DNA Builder</h2>
+    <h2 class="modal-title">🧬 Pet DNA Builder</h2>
     <p class="modal-sub">
-      Editing <strong id="modalTargetName">pet</strong>. Stored as parametric DNA JSON for future 2D ↔ 3D &amp; multiplayer sync.
+      Editing <strong id="modalTargetName">pet</strong>
     </p>
     <div class="modal-grid">
       <div class="preview-box">
         <canvas id="previewCanvas" width="180" height="180"></canvas>
-        <small class="preview-caption">Live Rig Preview</small>
+        <small class="preview-caption">Live Preview</small>
       </div>
       <div class="form-grid">
         <div class="form-field">
@@ -104,59 +111,59 @@
           <input type="text" id="dnaName" maxlength="16" />
         </div>
         <div class="form-field">
-          <label for="dnaColor">Body Color</label>
+          <label for="dnaColor">Color</label>
           <input type="color" id="dnaColor" />
         </div>
         <div class="form-field">
-          <label for="dnaBody">Body Silhouette</label>
+          <label for="dnaBody">Body</label>
           <select id="dnaBody">
-            <option value="pill">Pill Blob</option>
-            <option value="chonk">Round Chonk</option>
-            <option value="pear">Pear Drop</option>
-            <option value="bean">Wiggly Bean</option>
+            <option value="pill">Pill</option>
+            <option value="chonk">Chonk</option>
+            <option value="pear">Pear</option>
+            <option value="bean">Bean</option>
           </select>
         </div>
         <div class="form-field">
-          <label for="dnaEars">Ears / Headgear</label>
+          <label for="dnaEars">Ears</label>
           <select id="dnaEars">
             <option value="none">None</option>
-            <option value="bunny">Bunny Ears</option>
-            <option value="cat">Cat Ears</option>
-            <option value="sprout">Leaf Sprout</option>
-            <option value="horns">Lil Horns</option>
+            <option value="bunny">Bunny</option>
+            <option value="cat">Cat</option>
+            <option value="sprout">Sprout</option>
+            <option value="horns">Horns</option>
           </select>
         </div>
         <div class="form-field">
           <label for="dnaEyes">Eyes</label>
           <select id="dnaEyes">
-            <option value="dot">Classic Dots</option>
-            <option value="star">Sparkle Eyes</option>
-            <option value="sleepy">Half-Lid Chill</option>
-            <option value="derp">Goofy Derp</option>
+            <option value="dot">Dots</option>
+            <option value="star">Star</option>
+            <option value="sleepy">Sleepy</option>
+            <option value="derp">Derp</option>
           </select>
         </div>
         <div class="form-field">
           <label for="dnaMouth">Mouth</label>
           <select id="dnaMouth">
             <option value="cat">Cat :3</option>
-            <option value="smile">Happy D</option>
-            <option value="blep">Tiny Blep</option>
-            <option value="squiggle">Wavy ~</option>
+            <option value="smile">Smile</option>
+            <option value="blep">Blep</option>
+            <option value="squiggle">Wavy</option>
           </select>
         </div>
         <div class="form-field">
-          <label for="dnaScaleX">Width Scale</label>
+          <label for="dnaScaleX">Width</label>
           <input type="range" id="dnaScaleX" min="0.75" max="1.35" step="0.05" />
         </div>
         <div class="form-field">
-          <label for="dnaScaleY">Height Scale</label>
+          <label for="dnaScaleY">Height</label>
           <input type="range" id="dnaScaleY" min="0.75" max="1.35" step="0.05" />
         </div>
       </div>
     </div>
     <div class="modal-actions">
       <button id="btnCloseCreator">Cancel</button>
-      <button class="primary" id="btnSaveDNA">Save Pet DNA</button>
+      <button class="primary" id="btnSaveDNA">Save</button>
     </div>
   </dialog>
 

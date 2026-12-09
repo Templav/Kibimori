@@ -1,38 +1,51 @@
+export { ISLAND_SPOTS } from '../map/islandMap.js';
 import { speak } from '../core/audio.js';
-import { driftTrait } from '../core/state.js';
+import { driftTrait, pushMemory } from '../core/state.js';
 import { clampStat, randomPick } from '../core/utils.js';
 import { tickJobShift } from '../jobs/shifts.js';
+import { ISLAND_SPOTS, getTimePhase } from '../map/islandMap.js';
 import { resolveSocialEncounter } from './encounters.js';
+import { getRelation } from './relations.js';
 
-export const ISLAND_SPOTS = {
-  picnic: { id: 'picnic', label: 'Picnic Mat', nx: 0.56, ny: 0.42 },
-  nap: { id: 'nap', label: 'Nap Patch', nx: 0.72, ny: 0.62 },
-  pond: { id: 'pond', label: 'Pond Edge', nx: 0.25, ny: 0.64 },
-  plaza: { id: 'plaza', label: 'Plaza', nx: 0.46, ny: 0.58 }
-};
+function applySpotEffect(gameState, pet, spotId, isNight) {
+  const nearby = gameState.pets.filter(
+    other => other.id !== pet.id && Math.hypot(other.runtime.x - pet.runtime.x, other.runtime.y - pet.runtime.y) < 75
+  );
 
-function applySpotEffect(pet, spotId) {
-  if (spotId === 'pond') {
+  if (nearby.length > 0) {
+    for (const buddy of nearby) {
+      const rel = getRelation(gameState, pet.id, buddy.id);
+      rel.affection = clampStat(rel.affection + 3);
+      buddy.stats.happiness = clampStat(buddy.stats.happiness + 3);
+    }
+    pet.stats.happiness = clampStat(pet.stats.happiness + 4);
+    driftTrait(pet, 'social', 1.2);
+    speak(pet, 'Group hangout! 🎉', 1.3);
+    pushMemory(gameState, `${pet.dna.name} had a group hangout at ${ISLAND_SPOTS[spotId].label}.`);
+  } else if (spotId === 'pond') {
     pet.stats.hygiene = clampStat(pet.stats.hygiene + 12);
     pet.stats.happiness = clampStat(pet.stats.happiness + 4);
     speak(pet, 'Splish splash! 💧', 1.25);
   } else if (spotId === 'nap') {
-    pet.stats.energy = clampStat(pet.stats.energy + 12);
-    speak(pet, 'Cozy spot... 🌿', 0.9);
+    const bonus = isNight ? 18 : 12;
+    pet.stats.energy = clampStat(pet.stats.energy + bonus);
+    speak(pet, isNight ? 'Deep starry rest... 🌙' : 'Cozy spot... 🌿', 0.9);
   } else if (spotId === 'picnic') {
     pet.stats.happiness = clampStat(pet.stats.happiness + 5);
     speak(pet, 'Nice breeze~ 🍙', 1.15);
   } else {
-    driftTrait(pet, 'social', 1);
-    speak(pet, 'Plaza vibes!', 1.2);
+    driftTrait(pet, 'social', isNight ? 1.5 : 1);
+    speak(pet, isNight ? 'Lantern glow!' : 'Plaza vibes!', 1.2);
   }
+
   pet.runtime.spotId = null;
   pet.runtime.state = 'IDLE';
   pet.runtime.stateTimer = 2.2;
 }
 
-export function updateIslandSimulation(dt, width, height, gameState, ballRef) {
+export function updateIslandSimulation(dt, width, height, gameState, ballRef, cycleSeconds = 0) {
   let dirtyUI = false;
+  const isNight = getTimePhase(cycleSeconds) === 'Night';
   const ball = ballRef.current;
 
   if (ball) {
@@ -54,7 +67,7 @@ export function updateIslandSimulation(dt, width, height, gameState, ballRef) {
     pet.stats.hunger = clampStat(pet.stats.hunger - dt * (isWorking ? 0.85 : 0.55));
     pet.stats.hygiene = clampStat(pet.stats.hygiene - dt * 0.3);
     pet.stats.energy = isSleeping
-      ? clampStat(pet.stats.energy + dt * 3.2)
+      ? clampStat(pet.stats.energy + dt * (isNight ? 4.2 : 3.2))
       : clampStat(pet.stats.energy - dt * (isWorking ? 0.9 : 0.4));
 
     if (r.bubbleTimer > 0) r.bubbleTimer -= dt;
@@ -134,7 +147,7 @@ export function updateIslandSimulation(dt, width, height, gameState, ballRef) {
       }
     } else if (r.state === 'GOING_TO_SPOT' && r.spotId) {
       if (Math.hypot(r.targetX - r.x, r.targetY - r.y) < 18) {
-        applySpotEffect(pet, r.spotId);
+        applySpotEffect(gameState, pet, r.spotId, isNight);
         dirtyUI = true;
       }
     }

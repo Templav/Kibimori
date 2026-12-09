@@ -1,9 +1,20 @@
 export function evaluateTasteReaction(pet, food) {
+  let happinessDelta = food.happiness;
+  let trait = null;
+  let traitDelta = 0;
+
+  // Personality subtly shifts enjoyment of spicy/weird vs sweet/neat foods
+  if ((food.tag === 'Spicy' || food.tag === 'Weird') && pet.personality.chaos >= 65) {
+    happinessDelta += 3;
+  } else if ((food.tag === 'Sweet' || food.name === 'Onigiri') && pet.personality.neatness >= 65) {
+    happinessDelta += 2;
+  }
+
   if (pet.tastes.favorite === food.name) {
     pet.tastes.discoveredFav = true;
     return {
       kind: 'FAVORITE',
-      happinessDelta: food.happiness + 12,
+      happinessDelta: happinessDelta + 12,
       trait: 'logic',
       traitDelta: 1,
       line: `FAVORITE!! ${food.name}! ❤️`,
@@ -27,9 +38,9 @@ export function evaluateTasteReaction(pet, food) {
 
   return {
     kind: 'NEUTRAL',
-    happinessDelta: food.happiness,
-    trait: null,
-    traitDelta: 0,
+    happinessDelta,
+    trait,
+    traitDelta,
     line: `Nom! ${food.name}`,
     pitch: 1.15,
     log: `${pet.dna.name} ate ${food.name} (-${food.cost}c).`

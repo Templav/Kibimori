@@ -30,3 +30,8 @@ Milestone and task progress tracker for **Kibimori**.
 - **v0.3.0:** Friendly competitive mini-games and island events.
 - **v0.4.0:** Seamless 2D <-> 3D rendering toggle and touch-up editor.
 - **v0.5.0:** Room-code multiplayer islands.
+
+## 2026-12-10 02:16 — 2D Map, Clean UI & Smoke Check
+- Removed 3D scene rendering (js/render/scene3d.js) to keep focus on the 2D island canvas.
+- Added shared js/map/islandMap.js layout (Picnic Mat, Nap Patch, Pond Edge, Plaza), clickable canvas spots, and Day/Sunset/Night + Clear/Breeze/Drizzle cycles.
+- Extracted input wiring into js/ui/inputBindings.js, made AudioContext lazy in js/core/audio.js, and fixed scripts/smoke-check.mjs to validate all ES modules and core HTTP routes.

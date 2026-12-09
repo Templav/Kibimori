@@ -4,6 +4,21 @@ import { driftTrait, pushMemory } from '../core/state.js';
 import { clampStat, randomPick } from '../core/utils.js';
 import { getRelation, getRelationLabel } from './relations.js';
 
+function checkJealousy(gameState, petA, petB) {
+  for (const third of gameState.pets) {
+    if (third.id === petA.id || third.id === petB.id) continue;
+    const relA = getRelation(gameState, third.id, petA.id);
+    if (relA.affection >= 45 && third.personality.social < 70 && Math.random() < 0.3) {
+      const relB = getRelation(gameState, third.id, petB.id);
+      relB.rivalry = clampStat(relB.rivalry + 5);
+      third.stats.happiness = clampStat(third.stats.happiness - 4);
+      speak(third, 'Hmph... 👀', 0.85);
+      pushMemory(gameState, `${third.dna.name} felt a pang of jealousy seeing ${petA.dna.name} with ${petB.dna.name}.`);
+      break;
+    }
+  }
+}
+
 export function resolveSocialEncounter(gameState, petA, petB) {
   const rel = getRelation(gameState, petA.id, petB.id);
   const prevLabel = getRelationLabel(rel);
@@ -44,6 +59,8 @@ export function resolveSocialEncounter(gameState, petA, petB) {
     } else {
       pushMemory(gameState, `${petA.dna.name} & ${petB.dna.name} hung out together.`);
     }
+
+    checkJealousy(gameState, petA, petB);
   }
 
   const nextLabel = getRelationLabel(rel);

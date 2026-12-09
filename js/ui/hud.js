@@ -20,11 +20,7 @@ export function renderHUD(gameState) {
   const mood = getMood(pet);
 
   document.getElementById('hudCoins').textContent = `🪙 ${gameState.coins}`;
-
-  const favLabel = pet.tastes.discoveredFav ? pet.tastes.favorite : '? (feed to find)';
-  const hateLabel = pet.tastes.discoveredHated ? pet.tastes.hated : '? (feed to find)';
-  document.getElementById('tasteSummary').innerHTML =
-    `<strong>Mood:</strong> ${mood} &nbsp;|&nbsp; <strong>Fav:</strong> ${favLabel}<br><strong>Dislikes:</strong> ${hateLabel}`;
+  document.getElementById('tasteSummary').textContent = mood;
 
   const setBar = (id, val, color) => {
     document.getElementById('val' + id).textContent = Math.round(val) + '%';
@@ -38,9 +34,9 @@ export function renderHUD(gameState) {
   setBar('Happiness', s.happiness, '#ff6b6b');
 
   const extra = pet.runtime.job
-    ? `Working ${pet.runtime.job.label} (${Math.ceil(pet.runtime.job.duration - pet.runtime.job.elapsed)}s)`
-    : pet.runtime.state.replace('_', ' ');
-  document.getElementById('hudSelected').textContent = `Selected: ${pet.dna.name} • ${mood} (${extra})`;
+    ? `${pet.runtime.job.label}`
+    : pet.runtime.state.toLowerCase().replace('_', ' ');
+  document.getElementById('hudSelected').textContent = `${pet.dna.name} • ${mood} • ${extra}`;
 }
 
 export function renderPersonality(gameState) {
@@ -71,12 +67,12 @@ export function renderRelations(gameState) {
       pairs.push(`
         <div class="rel-item">
           <span><strong>${a.dna.name}</strong> &amp; <strong>${b.dna.name}</strong></span>
-          <span>${getRelationLabel(rel)} (${rel.affection}♥ / ${rel.rivalry}⚔)</span>
+          <span>${getRelationLabel(rel)}</span>
         </div>
       `);
     }
   }
-  container.innerHTML = pairs.length ? pairs.join('') : '<div class="empty-hint">Add another islander to spark relationships!</div>';
+  container.innerHTML = pairs.length ? pairs.join('') : '<div class="empty-hint">Add another islander for bonds.</div>';
 }
 
 export function renderMemories(gameState) {
@@ -90,5 +86,5 @@ export function renderMemories(gameState) {
 
 export function renderPhrases(gameState) {
   const pet = getSelectedPet(gameState);
-  document.getElementById('phraseList').textContent = 'Vocab: ' + pet.catchphrases.join(' • ');
+  document.getElementById('phraseList').textContent = pet.catchphrases.join(' · ');
 }
