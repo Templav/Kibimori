@@ -1,6 +1,4 @@
-/**
- * KIBIMORI v0.2 — 2D Paper-Doll Pet & Island Canvas Renderer
- */
+import { ISLAND_SPOTS } from '../social/spots.js';
 
 export function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty, isSelected) {
   ctx.save();
@@ -161,10 +159,26 @@ export function drawIsland(ctx, w, h, gameState, ball) {
   ctx.ellipse(w / 2, h / 2 + 16, w * 0.38, h * 0.31, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Pond & Island Spots
   ctx.fillStyle = '#4ea8de';
   ctx.beginPath();
-  ctx.ellipse(w * 0.22, h * 0.65, 36, 18, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.25, h * 0.64, 42, 22, 0.2, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.save();
+  ctx.font = 'bold 11px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  for (const spot of Object.values(ISLAND_SPOTS)) {
+    const sx = spot.nx * w;
+    const sy = spot.ny * h;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 26, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(43, 45, 66, 0.65)';
+    ctx.fillText(spot.label, sx, sy + 20);
+  }
+  ctx.restore();
 
   if (ball) {
     ctx.fillStyle = '#ffd166';
@@ -188,12 +202,20 @@ export function drawIsland(ctx, w, h, gameState, ball) {
       pet.id === gameState.selectedId
     );
 
+    if (r.state === 'WORKING' && r.job) {
+      const pct = Math.min(1, r.job.elapsed / r.job.duration);
+      ctx.fillStyle = '#2b2d42';
+      ctx.fillRect(r.x - 24, r.y - 68 * pet.dna.scaleY, 48, 6);
+      ctx.fillStyle = '#4ecdc4';
+      ctx.fillRect(r.x - 23, r.y - 67 * pet.dna.scaleY, 46 * pct, 4);
+    }
+
     if (r.bubbleTimer > 0 && r.bubbleText) {
       ctx.font = 'bold 12px Segoe UI, sans-serif';
       const textW = ctx.measureText(r.bubbleText).width;
       const boxW = textW + 20;
       const bx = Math.max(12, Math.min(w - boxW - 12, r.x - boxW / 2));
-      const by = r.y - 80 * pet.dna.scaleY;
+      const by = r.y - 84 * pet.dna.scaleY;
 
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#2b2d42';

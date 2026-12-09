@@ -26,7 +26,7 @@ body {
   overflow: hidden;
 }
 
-/* --- HEADER & BUTTONS --- */
+/* --- HEADER, COINS & BUTTONS --- */
 header {
   background: var(--panel);
   border-bottom: 2px solid var(--border);
@@ -56,8 +56,18 @@ header h1 {
   font-weight: 700;
 }
 
+.coin-pill {
+  background: var(--accent-3);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
 .header-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -83,7 +93,7 @@ button.teal { background: var(--accent-2); color: #fff; }
 /* --- MAIN 3-COLUMN GRID & PANELS --- */
 main {
   display: grid;
-  grid-template-columns: 310px 1fr 320px;
+  grid-template-columns: 325px 1fr 320px;
   gap: 14px;
   padding: 14px;
   flex: 1;
@@ -97,31 +107,40 @@ main {
   padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   overflow-y: auto;
   box-shadow: 0 4px 0 rgba(43, 45, 66, 0.08);
 }
 
 h2 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--muted);
   border-bottom: 1px solid var(--border);
-  padding-bottom: 6px;
+  padding-bottom: 5px;
 }
 
-/* --- PET TABS, VITALS & CARE CONTROLS --- */
+/* --- PET TABS, TASTES, VITALS, FOOD & JOBS --- */
 .pet-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .pet-tab { font-size: 0.78rem; padding: 4px 10px; }
 .pet-tab.active { background: var(--accent-3); }
 
-.stat-group { display: flex; flex-direction: column; gap: 8px; }
-.stat-row { display: flex; flex-direction: column; gap: 3px; }
-.stat-label { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; }
+.taste-box {
+  font-size: 0.76rem;
+  background: #faf8f5;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  line-height: 1.35;
+}
+
+.stat-group { display: flex; flex-direction: column; gap: 7px; }
+.stat-row { display: flex; flex-direction: column; gap: 2px; }
+.stat-label { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; }
 .bar-bg {
-  height: 10px;
+  height: 9px;
   background: #ece8df;
   border-radius: 999px;
   overflow: hidden;
@@ -129,13 +148,32 @@ h2 {
 }
 .bar-fill { height: 100%; width: 80%; transition: width 0.3s ease, background 0.3s ease; }
 
-.care-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.care-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; font-size: 0.82rem; }
-.care-btn span.icon { font-size: 1.3rem; }
+.food-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.food-btn {
+  font-size: 0.74rem;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.care-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.care-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px; font-size: 0.78rem; }
+.care-btn span.icon { font-size: 1.15rem; }
+
+.job-select {
+  padding: 6px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  font-size: 0.78rem;
+  background: #fff;
+}
 
 .phrase-row { display: flex; gap: 6px; }
 .phrase-row input { flex: 1; }
-.phrase-list { font-size: 0.75rem; color: var(--muted); }
+.phrase-list { font-size: 0.74rem; color: var(--muted); }
 .personality-stack { display: flex; flex-direction: column; gap: 8px; }
 
 /* --- CENTER ISLAND VIEWPORT --- */

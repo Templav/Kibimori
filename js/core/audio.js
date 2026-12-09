@@ -1,7 +1,3 @@
-/**
- * KIBIMORI v0.2 — Web Audio Synth Voice Blips
- */
-
 let soundEnabled = true;
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
@@ -31,4 +27,10 @@ export function playBlip(pet, freqMultiplier = 1, duration = 0.08) {
   gain.connect(audioCtx.destination);
   osc.start();
   osc.stop(audioCtx.currentTime + duration);
+}
+
+export function speak(pet, text, pitch = 1) {
+  pet.runtime.bubbleText = text;
+  pet.runtime.bubbleTimer = 3.2;
+  playBlip(pet, pitch, 0.09);
 }

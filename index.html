@@ -3,26 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kibimori — v0.2 Multi-Pet Island Sandbox</title>
+  <title>Kibimori — Island Sandbox</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
 
   <header>
-    <h1>🏝️ Kibimori <span class="badge">v0.2 Multi-Pet</span></h1>
+    <h1>🏝️ Kibimori <span class="badge">v0.3 Economy &amp; Jobs</span></h1>
     <div class="header-actions">
-      <button class="teal" id="btnAddPet">+ Add Islander</button>
+      <div class="coin-pill" id="hudCoins">🪙 120</div>
+      <button class="teal" id="btnAddPet">+ Add Islander (25c)</button>
       <button id="btnSound">🔊 Synth: ON</button>
-      <button class="secondary" id="btnOpenCreator">🧬 Edit Selected DNA</button>
+      <button class="secondary" id="btnOpenCreator">🧬 Edit DNA</button>
       <button id="btnReset">♻️ Reset Save</button>
     </div>
   </header>
 
   <main>
-    <!-- LEFT PANEL: Selected Islander Care & Stats -->
+    <!-- LEFT PANEL: Islander Vitals, Food Menu & Jobs -->
     <section class="panel">
-      <h2>Selected Islander</h2>
+      <h2>Islander &amp; Mood</h2>
       <div class="pet-tabs" id="petTabs"></div>
+      <div class="taste-box" id="tasteSummary"></div>
 
       <div class="stat-group">
         <div class="stat-row">
@@ -43,13 +45,17 @@
         </div>
       </div>
 
-      <h2>Direct Care</h2>
+      <h2>Feed Food</h2>
+      <div class="food-grid" id="foodMenu"></div>
+
+      <h2>Care &amp; Jobs</h2>
       <div class="care-grid">
-        <button class="care-btn" id="actFeed"><span class="icon">🍙</span>Feed Snack</button>
-        <button class="care-btn" id="actClean"><span class="icon">🧽</span>Scrub Clean</button>
-        <button class="care-btn" id="actPlay"><span class="icon">🎾</span>Toss Ball</button>
+        <button class="care-btn" id="actClean"><span class="icon">🧽</span>Scrub (5c)</button>
+        <button class="care-btn" id="actPlay"><span class="icon">🎾</span>Toss Ball (5c)</button>
         <button class="care-btn" id="actNap"><span class="icon">💤</span>Toggle Nap</button>
+        <button class="care-btn" id="actWork"><span class="icon">💼</span>Work Shift</button>
       </div>
+      <select id="jobSelect" class="job-select"></select>
 
       <h2>Teach Catchphrase</h2>
       <div class="phrase-row">
@@ -63,7 +69,7 @@
     <section class="viewport-wrap">
       <div class="hud-overlay">
         <div class="pill-tag" id="hudSelected">Selected: Mochi</div>
-        <div class="pill-tag" id="hudHint">Click any pet on the island to focus</div>
+        <div class="pill-tag" id="hudHint">Click any pet to focus • Jobs pay coins</div>
       </div>
       <canvas id="islandCanvas"></canvas>
     </section>
@@ -76,7 +82,7 @@
       <h2>Relationships</h2>
       <div class="rel-list" id="relationLog"></div>
 
-      <h2>Island Memories & Drama</h2>
+      <h2>Island Memories &amp; Log</h2>
       <div class="memory-list" id="memoryLog"></div>
     </section>
   </main>
@@ -85,7 +91,7 @@
   <dialog id="creatorModal">
     <h2 class="modal-title">🧬 Unified Pet DNA Builder</h2>
     <p class="modal-sub">
-      Editing <strong id="modalTargetName">pet</strong>. Stored as parametric DNA JSON for future 2D ↔ 3D & multiplayer sync.
+      Editing <strong id="modalTargetName">pet</strong>. Stored as parametric DNA JSON for future 2D ↔ 3D &amp; multiplayer sync.
     </p>
     <div class="modal-grid">
       <div class="preview-box">

@@ -1,60 +1,58 @@
-/**
- * KIBIMORI v0.2 — Entry Point, Care Actions & Main Loop
- */
-
+import { speak, toggleSound } from './core/audio.js';
+import { STARTER_PRESETS, createPetRecord } from './core/petSchema.js';
 import {
   MAX_PETS,
-  defaultState,
-  createPetRecord,
+  createDefaultState,
+  driftTrait,
   getSelectedPet,
   loadGame,
-  nowTime,
-  saveGame,
-  starterPresets
-} from './storage.js';
-import { toggleSound } from './audio.js';
-import { drawIsland } from './renderer2d.js';
-import { driftPersonality, speak, updateAI } from './ai.js';
+  pushMemory,
+  saveGame
+} from './core/state.js';
+import { clampStat } from './core/utils.js';
+import { feedPet } from './food/feeding.js';
+import { startJobShift } from './jobs/shifts.js';
+import { drawIsland } from './render/canvas2d.js';
+import { updateIslandSimulation } from './social/spots.js';
+import { setupCreatorModal } from './ui/creatorModal.js';
 import {
+  renderHUD,
   renderMemories,
   renderPersonality,
+  renderPetTabs,
   renderPhrases,
-  renderRelations,
-  renderSelectedPetUI,
-  setupCreatorModal,
-  updateUI
-} from './ui.js';
-
-// --- CARE ACTIONS ON SELECTED PET ---
-const foods = [
-  { name: 'Onigiri', hunger: 18, happy: 5, chaos: 0 },
-  { name: 'Spicy Curry', hunger: 25, happy: 12, chaos: 4 },
-  { name: 'Strawberry Mochi', hunger: 14, happy: 15, chaos: -2 },
-  { name: 'Mystery Stew', hunger: 20, happy: -3, chaos: 6 },
-  { name: 'Soggy Broccoli', hunger: 12, happy: -8, chaos: 1 }
-];
+  renderRelations
+} from './ui/hud.js';
+import { renderFoodAndJobs } from './ui/panels.js';
 
 let gameState = loadGame();
 const ballRef = { current: null };
 
-function addMemory(text) {
-  gameState.memories.unshift({ text, time: nowTime() });
-  if (gameState.memories.length > 30) gameState.memories.pop();
-  renderMemories(gameState);
-  saveGame(gameState);
+const canvas = document.getElementById('islandCanvas');
+const ctx = canvas.getContext('2d');
+
+function handleFeedFood(food) {
+  const pet = getSelectedPet(gameState);
+  if (feedPet(gameState, pet, food)) {
+    refreshAll();
+    saveGame(gameState);
+  }
 }
 
-function renderAllPanels() {
-  renderSelectedPetUI(gameState, (id) => {
-    gameState.selectedId = id;
-    renderSelectedPetUI(gameState, arguments.callee);
-  });
+function selectPet(id) {
+  gameState.selectedId = id;
+  refreshAll();
+}
+
+function refreshAll() {
+  renderPetTabs(gameState, selectPet);
+  renderFoodAndJobs(gameState, handleFeedFood);
+  renderHUD(gameState);
+  renderPersonality(gameState);
+  renderPhrases(gameState);
   renderRelations(gameState);
   renderMemories(gameState);
 }
-
-const canvas = document.getElementById('islandCanvas');
-const ctx = canvas.getContext('2d');
 
 function resizeCanvas() {
   const rect = canvas.parentElement.getBoundingClientRect();
@@ -62,38 +60,38 @@ function resizeCanvas() {
   canvas.height = rect.height;
 }
 
-document.getElementById('actFeed').onclick = () => {
-  const pet = getSelectedPet(gameState);
-  if (pet.runtime.state === 'SLEEPING') {
-    speak(pet, 'Zzz... no food...', 0.7);
-    return;
-  }
-  const food = foods[Math.floor(Math.random() * foods.length)];
-  pet.stats.hunger = Math.min(100, pet.stats.hunger + food.hunger);
-  pet.stats.happiness = Math.min(100, Math.max(0, pet.stats.happiness + food.happy));
-  pet.stats.hygiene = Math.max(0, pet.stats.hygiene - 4);
-  driftPersonality(pet, 'chaos', food.chaos, () => renderPersonality(gameState));
-  speak(pet, `Nom! ${food.name}`, 1.15);
-  addMemory(`${pet.dna.name} ate ${food.name}.`);
-  updateUI(gameState);
-};
-
+// --- CARE, JOB & ISLAND CONTROLS ---
 document.getElementById('actClean').onclick = () => {
   const pet = getSelectedPet(gameState);
+  if (gameState.coins < 5) {
+    speak(pet, 'Need 5 coins!', 0.8);
+    return;
+  }
+  gameState.coins -= 5;
   pet.stats.hygiene = 100;
-  pet.stats.happiness = Math.min(100, pet.stats.happiness + 6);
-  driftPersonality(pet, 'neatness', 3, () => renderPersonality(gameState));
+  pet.stats.happiness = clampStat(pet.stats.happiness + 6);
+  driftTrait(pet, 'neatness', 3);
   speak(pet, 'Fresh & clean! ✨', 1.3);
-  addMemory(`${pet.dna.name} took a scrub bath.`);
-  updateUI(gameState);
+  pushMemory(gameState, `${pet.dna.name} got a scrub bath (-5c).`);
+  refreshAll();
+  saveGame(gameState);
 };
 
 document.getElementById('actPlay').onclick = () => {
   const pet = getSelectedPet(gameState);
+  if (pet.runtime.state === 'WORKING' || pet.runtime.state === 'SLEEPING') {
+    speak(pet, 'Not right now!', 0.8);
+    return;
+  }
   if (pet.stats.energy < 15) {
     speak(pet, 'Too tired...', 0.75);
     return;
   }
+  if (gameState.coins < 5) {
+    speak(pet, 'Need 5 coins!', 0.8);
+    return;
+  }
+  gameState.coins -= 5;
   ballRef.current = {
     x: Math.random() * (canvas.width - 140) + 70,
     y: Math.random() * (canvas.height - 150) + 90,
@@ -102,13 +100,19 @@ document.getElementById('actPlay').onclick = () => {
   };
   pet.runtime.state = 'CHASING_BALL';
   pet.runtime.stateTimer = 7;
-  driftPersonality(pet, 'energy', 2.5, () => renderPersonality(gameState));
-  driftPersonality(pet, 'social', 1.5, () => renderPersonality(gameState));
+  driftTrait(pet, 'energy', 2.5);
+  driftTrait(pet, 'social', 1.5);
   speak(pet, 'Ball time! 🎾', 1.35);
+  refreshAll();
+  saveGame(gameState);
 };
 
 document.getElementById('actNap').onclick = () => {
   const pet = getSelectedPet(gameState);
+  if (pet.runtime.state === 'WORKING') {
+    speak(pet, 'Finish shift first!', 0.85);
+    return;
+  }
   if (pet.runtime.state === 'SLEEPING') {
     pet.runtime.state = 'WANDERING';
     pet.runtime.stateTimer = 2.5;
@@ -117,6 +121,16 @@ document.getElementById('actNap').onclick = () => {
     pet.runtime.state = 'SLEEPING';
     pet.runtime.stateTimer = 999;
     speak(pet, 'Zzz... 💤', 0.8);
+  }
+  renderHUD(gameState);
+};
+
+document.getElementById('actWork').onclick = () => {
+  const pet = getSelectedPet(gameState);
+  const jobId = document.getElementById('jobSelect').value;
+  if (startJobShift(gameState, pet, jobId, canvas.width, canvas.height)) {
+    refreshAll();
+    saveGame(gameState);
   }
 };
 
@@ -131,24 +145,31 @@ document.getElementById('btnTeach').onclick = () => {
   }
   input.value = '';
   speak(pet, `"${val}"!`, 1.25);
-  addMemory(`${pet.dna.name} learned "${val}".`);
-  renderPhrases(gameState);
+  pushMemory(gameState, `${pet.dna.name} learned "${val}".`);
+  refreshAll();
   saveGame(gameState);
 };
 
 document.getElementById('btnAddPet').onclick = () => {
   if (gameState.pets.length >= MAX_PETS) {
-    alert(`Max ${MAX_PETS} islanders in v0.2 sandbox.`);
+    alert(`Max ${MAX_PETS} islanders right now.`);
     return;
   }
+  if (gameState.coins < 25) {
+    alert('Need 25 coins to welcome a new islander.');
+    return;
+  }
+  gameState.coins -= 25;
   const idx = gameState.pets.length;
   const newPet = createPetRecord(idx, 160 + idx * 80, 220 + (idx % 2) * 70);
-  newPet.dna.name = idx < starterPresets.length ? newPet.dna.name : `${newPet.dna.name}_${idx + 1}`;
+  if (idx >= STARTER_PRESETS.length) {
+    newPet.dna.name = `${newPet.dna.name}_${idx + 1}`;
+  }
   gameState.pets.push(newPet);
   gameState.selectedId = newPet.id;
-  addMemory(`${newPet.dna.name} arrived on Kibimori Island!`);
+  pushMemory(gameState, `${newPet.dna.name} joined the island (-25c).`);
   speak(newPet, 'Hello island! 👋', 1.25);
-  renderAllPanels();
+  refreshAll();
   saveGame(gameState);
 };
 
@@ -158,15 +179,14 @@ document.getElementById('btnSound').onclick = (e) => {
 };
 
 document.getElementById('btnReset').onclick = () => {
-  if (confirm('Reset island and all islanders?')) {
-    gameState = defaultState();
+  if (confirm('Reset island, coins, and all islanders?')) {
+    gameState = createDefaultState();
     ballRef.current = null;
     saveGame(gameState);
-    renderAllPanels();
+    refreshAll();
   }
 };
 
-// --- CANVAS SELECTION & MODAL BINDING ---
 canvas.addEventListener('click', (e) => {
   const rect = canvas.getBoundingClientRect();
   const cx = e.clientX - rect.left;
@@ -180,37 +200,19 @@ canvas.addEventListener('click', (e) => {
       closest = pet;
     }
   }
-  if (closest) {
-    gameState.selectedId = closest.id;
-    renderSelectedPetUI(gameState, (id) => {
-      gameState.selectedId = id;
-      renderAllPanels();
-    });
-  }
+  if (closest) selectPet(closest.id);
 });
 
 setupCreatorModal(gameState, (pet) => {
-  saveGame(gameState);
-  renderAllPanels();
-  addMemory(`${pet.dna.name} updated their look!`);
+  pushMemory(gameState, `${pet.dna.name} updated their look!`);
   speak(pet, 'Fresh look! ✨', 1.3);
+  refreshAll();
+  saveGame(gameState);
 });
 
-const aiHooks = {
-  onPersonalityDrift: (petId) => {
-    if (getSelectedPet(gameState).id === petId) renderPersonality(gameState);
-  },
-  onPhraseLearned: (petId) => {
-    if (getSelectedPet(gameState).id === petId) renderPhrases(gameState);
-  },
-  onRelationChange: () => renderRelations(gameState),
-  onMemory: addMemory
-};
-
-// --- MAIN LOOP ---
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
-renderAllPanels();
+refreshAll();
 
 let lastTime = performance.now();
 let tickTimer = 0;
@@ -219,12 +221,17 @@ function loop(now) {
   const dt = Math.min(0.1, (now - lastTime) / 1000);
   lastTime = now;
 
-  updateAI(dt, canvas.width, canvas.height, gameState, ballRef, aiHooks);
+  const eventOccurred = updateIslandSimulation(dt, canvas.width, canvas.height, gameState, ballRef);
   drawIsland(ctx, canvas.width, canvas.height, gameState, ballRef.current);
 
+  if (eventOccurred) {
+    refreshAll();
+    saveGame(gameState);
+  }
+
   tickTimer += dt;
-  if (tickTimer > 3) {
-    updateUI(gameState);
+  if (tickTimer > 1) {
+    renderHUD(gameState);
     saveGame(gameState);
     tickTimer = 0;
   }
