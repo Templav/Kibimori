@@ -69,7 +69,7 @@ import { renderZoneBar } from './ui/zoneBar.js';
 import { ensureWorldProgress, tickApartmentRest, tickFarmPlots } from './world/zoneActivities.js';
 
 loadSettings();
-let gameState = loadGame(getCurrentUser()?.id || null);
+let gameState = loadGame(null);
 function initAllSubsystems(st) {
   ensureAuctionHouse(st);
   ensureSkills(st);
