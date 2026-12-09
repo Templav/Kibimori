@@ -91,6 +91,18 @@ for (const [file, src] of sourceMap.entries()) {
   }
 }
 
+// Verify every static getElementById(...) in inputBindings.js exists in index.html
+const indexHtmlText = readFileSync(join(root, 'index.html'), 'utf8');
+const inputBindingsText = readFileSync(join(root, 'js', 'ui', 'inputBindings.js'), 'utf8');
+const idRe = /getElementById\(['"]([A-Za-z0-9_-]+)['"]\)/g;
+let idMatch;
+while ((idMatch = idRe.exec(inputBindingsText)) !== null) {
+  const id = idMatch[1];
+  if (!indexHtmlText.includes(`id="${id}"`)) {
+    throw new Error(`Missing DOM element id="${id}" in index.html (referenced by js/ui/inputBindings.js)`);
+  }
+}
+
 JSON.parse(readFileSync(join(root, 'assets', 'manifest.json'), 'utf8'));
 
 async function isServerReachable() {

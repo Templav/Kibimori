@@ -11,7 +11,7 @@
   <div class="stage-root">
     <canvas id="islandCanvas"></canvas>
 
-    <!-- MAIN MENU OVERLAY (Live Island Backdrop behind it!) -->
+    <!-- MAIN MENU OVERLAY -->
     <div id="mainMenuOverlay" class="main-menu-overlay">
       <div class="main-menu-card" id="menuPanelBody"></div>
     </div>
@@ -26,14 +26,19 @@
           <select id="mapSelect" class="map-select" title="Jump between island maps"></select>
         </div>
         <div class="pill" id="hudClock">Day 1 · Spring · 08:00 · Clear</div>
-        <div class="pill coins" id="hudCoins">🪙 150</div>
+        <div class="pill coins" id="hudCoins">🪙 160</div>
         <div class="pill subtle" id="hudRoomBadge" hidden>🌐 Solo</div>
       </div>
 
       <div class="hud-cluster">
+        <button class="secondary" id="btnOpenProg">🏆 Skills &amp; Town</button>
         <button id="btnOpenMarket">🛒 Market</button>
         <button id="btnOpenAuction">🔨 Auction</button>
         <button class="teal" id="btnOpenRace">🏁 Derby</button>
+        <button class="primary" id="btnOpenDojo">🥊 Dojo</button>
+        <button id="btnOpenSports">⚽ Sports</button>
+        <button id="btnOpenCourse">🏃 Gauntlet</button>
+        <button class="secondary" id="btnOpenCasino">🎰 Casino</button>
         <button id="btnSleepVote" title="Available at Night (19:30) — fast-forwards when all players sleep">🌙 Sleep (0/1)</button>
         <button class="secondary" id="btnOpenCreator">🎨 Create / Draw</button>
         <button id="btnAddPet">+ Pet (25c)</button>
@@ -43,11 +48,13 @@
       </div>
     </header>
 
-    <!-- ACTIVE MICRO-SHIFT STAGE -->
+    <!-- ACTIVE MODE OVERLAYS -->
     <div id="jobOverlay" class="job-overlay" hidden></div>
-
-    <!-- ACTIVE RACE / CHEERING STAGE -->
     <div id="raceOverlay" class="job-overlay" hidden></div>
+    <div id="fighterOverlay" class="job-overlay fighter-overlay" hidden></div>
+    <div id="sportsOverlay" class="job-overlay fighter-overlay" hidden></div>
+    <div id="casinoOverlay" class="job-overlay fighter-overlay" hidden></div>
+    <div id="zoneActionBar" class="zone-action-bar" hidden></div>
 
     <!-- BOTTOM FLOATING DOCK -->
     <nav class="bottom-dock" aria-label="Island dock">
@@ -111,6 +118,8 @@
             <button class="tiny-btn" data-bag="food">Food</button>
             <button class="tiny-btn" data-bag="item">Items</button>
             <button class="tiny-btn" data-bag="accessory">Gear</button>
+            <button class="tiny-btn" data-bag="material">Mats</button>
+            <button class="tiny-btn" data-bag="decor">Decor</button>
             <button class="tiny-btn" data-bag="rare">Rare</button>
           </div>
           <div class="bag-grid" id="foodMenu"></div>
@@ -149,7 +158,6 @@
     </aside>
   </div>
 
-  
   <!-- SKILLS, CLASS TREE & COMMUNITY BUILD BOARD MODAL -->
   <dialog id="progressionModal" class="wide-modal">
     <div class="modal-top">
@@ -178,10 +186,10 @@
     <div class="modal-top">
       <div>
         <h2 class="modal-title" id="marketModalTitle">🛒 Island Marketplace</h2>
-        <p class="modal-sub" id="marketModalSub">Stock your Backpack with food, training items, and accessories.</p>
+        <p class="modal-sub" id="marketModalSub">Stock your Backpack with food, training items, decor, and accessories.</p>
       </div>
       <div class="modal-top-right">
-        <span class="pill coins" id="marketCoins">🪙 150</span>
+        <span class="pill coins" id="marketCoins">🪙 160</span>
         <button class="icon-btn" id="btnCloseMarket">✕</button>
       </div>
     </div>
@@ -195,7 +203,7 @@
     <div id="marketBody" class="market-body"></div>
   </dialog>
 
-  <!-- EXPANDED CHARACTER CREATOR + FREEHAND AI DRAWING STUDIO MODAL -->
+  <!-- EXPANDED CHARACTER CREATOR + FREEFORM AI SKELETON STUDIO MODAL -->
   <dialog id="creatorModal" class="wide-modal">
     <div class="modal-top">
       <div>
@@ -213,7 +221,7 @@
       <button class="modal-tab-btn" data-creator-tab="draw">🖌️ Draw Anything + AI Skeleton</button>
     </div>
 
-    <!-- TAB 1: EXPANDED MODULAR DNA -->
+    <!-- TAB 1: MODULAR DNA -->
     <div id="creatorPaneModular" class="modal-grid">
       <div class="preview-box">
         <canvas id="previewCanvas" width="190" height="190"></canvas>
@@ -316,7 +324,7 @@
       </div>
     </div>
 
-        <!-- TAB 2: FREEHAND DRAWING + FREEFORM AI SKELETON STUDIO -->
+    <!-- TAB 2: FREEHAND DRAWING + FREEFORM AI SKELETON STUDIO -->
     <div id="creatorPaneDraw" hidden>
       <div class="studio-layout">
         <div class="studio-left">
@@ -366,7 +374,7 @@
             <canvas id="studioSkeletonCanvas" width="256" height="256"></canvas>
           </div>
           <div id="jointInspector" class="joint-inspector">
-            <span class="empty-hint">Click <strong>🧠 AI Auto-Rig</strong> or <strong>➕ Add Joint</strong> to place bones anywhere (even just 1 head or 1 leg!).</span>
+            <span class="empty-hint">Click <strong>🧠 AI Auto-Rig</strong> or <strong>➕ Add Joint</strong> to place bones anywhere.</span>
           </div>
         </div>
 
@@ -380,8 +388,6 @@
         </div>
       </div>
     </div>
-
-
 
     <div class="modal-actions">
       <button class="primary" id="btnSaveDNA">✨ Save to Island</button>
