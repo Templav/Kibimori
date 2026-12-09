@@ -3,1085 +3,141 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kibimori — v0.1 Single-Player Sandbox</title>
-  <style>
-    :root {
-      --bg: #f4f1ea;
-      --panel: #ffffff;
-      --ink: #2b2d42;
-      --muted: #6c728a;
-      --accent: #ff6b6b;
-      --accent-2: #4ecdc4;
-      --accent-3: #ffd166;
-      --border: #e2ddd2;
-      --radius: 14px;
-    }
-
-    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
-    }
-
-    header {
-      background: var(--panel);
-      border-bottom: 2px solid var(--border);
-      padding: 10px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    header h1 {
-      margin: 0;
-      font-size: 1.25rem;
-      letter-spacing: -0.5px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .badge {
-      background: var(--accent-2);
-      color: #fff;
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-    }
-    .header-actions { display: flex; gap: 8px; }
-
-    button {
-      cursor: pointer;
-      border: 2px solid var(--ink);
-      background: var(--panel);
-      color: var(--ink);
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 10px;
-      box-shadow: 0 2px 0 var(--ink);
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
-    }
-    button:hover { background: #faf8f5; }
-    button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
-    button.primary { background: var(--accent); color: #fff; }
-    button.secondary { background: var(--accent-3); }
-
-    main {
-      display: grid;
-      grid-template-columns: 310px 1fr 310px;
-      gap: 14px;
-      padding: 14px;
-      flex: 1;
-      overflow: hidden;
-    }
-
-    .panel {
-      background: var(--panel);
-      border: 2px solid var(--ink);
-      border-radius: var(--radius);
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-      box-shadow: 0 4px 0 rgba(43, 45, 66, 0.08);
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 0.95rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 6px;
-    }
-
-    /* Stat Bars */
-    .stat-group { display: flex; flex-direction: column; gap: 8px; }
-    .stat-row { display: flex; flex-direction: column; gap: 3px; }
-    .stat-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.82rem;
-      font-weight: 700;
-    }
-    .bar-bg {
-      height: 10px;
-      background: #ece8df;
-      border-radius: 999px;
-      overflow: hidden;
-      border: 1px solid var(--ink);
-    }
-    .bar-fill {
-      height: 100%;
-      width: 80%;
-      transition: width 0.3s ease, background 0.3s ease;
-    }
-
-    /* Care Grid */
-    .care-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .care-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      padding: 10px 6px;
-      font-size: 0.82rem;
-    }
-    .care-btn span.icon { font-size: 1.3rem; }
-
-    /* Center Viewport */
-    .viewport-wrap {
-      position: relative;
-      background: #cdeac0;
-      border: 2px solid var(--ink);
-      border-radius: var(--radius);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    canvas#islandCanvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .hud-overlay {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-    .pill-tag {
-      background: rgba(255, 255, 255, 0.92);
-      border: 2px solid var(--ink);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      pointer-events: auto;
-    }
-
-    /* Personality Sliders */
-    .trait-row { display: flex; flex-direction: column; gap: 2px; font-size: 0.78rem; }
-    .trait-ends { display: flex; justify-content: space-between; font-weight: 600; color: var(--muted); }
-    .trait-bar {
-      position: relative;
-      height: 8px;
-      background: #ece8df;
-      border-radius: 999px;
-      border: 1px solid var(--ink);
-    }
-    .trait-pip {
-      position: absolute;
-      top: -4px;
-      width: 14px;
-      height: 14px;
-      background: var(--accent-2);
-      border: 2px solid var(--ink);
-      border-radius: 50%;
-      transform: translateX(-50%);
-      transition: left 0.4s ease;
-    }
-
-    /* Memory Log */
-    .memory-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 0.8rem;
-      max-height: 240px;
-      overflow-y: auto;
-    }
-    .memory-item {
-      background: #faf8f5;
-      border-left: 3px solid var(--accent);
-      padding: 6px 8px;
-      border-radius: 4px;
-    }
-    .memory-time { font-size: 0.68rem; color: var(--muted); display: block; }
-
-    /* Customizer Modal */
-    dialog {
-      border: 3px solid var(--ink);
-      border-radius: 18px;
-      padding: 20px;
-      max-width: 680px;
-      width: 92%;
-      background: var(--panel);
-      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
-    }
-    dialog::backdrop { background: rgba(43, 45, 66, 0.5); }
-    .modal-grid {
-      display: grid;
-      grid-template-columns: 220px 1fr;
-      gap: 16px;
-      margin-top: 12px;
-    }
-    .preview-box {
-      background: #e8f5e9;
-      border: 2px solid var(--ink);
-      border-radius: 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      font-size: 0.82rem;
-    }
-    .form-field { display: flex; flex-direction: column; gap: 4px; }
-    .form-field label { font-weight: 700; }
-    select, input[type="text"], input[type="color"], input[type="range"] {
-      padding: 5px;
-      border: 1.5px solid var(--ink);
-      border-radius: 8px;
-      font-size: 0.82rem;
-    }
-  </style>
+  <title>Kibimori</title>
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-
   <header>
-    <h1>🏝️ Kibimori <span class="badge">v0.1 Sandbox</span></h1>
-    <div class="header-actions">
-      <button id="btnSound">🔊 Synth: ON</button>
-      <button class="secondary" id="btnOpenCreator">🧬 Edit Pet DNA</button>
-      <button id="btnReset">♻️ Reset Save</button>
+    <div class="brand">
+      <h1>Kibimori</h1>
+      <span class="version">v0.2</span>
+    </div>
+    <div class="toolbar">
+      <button id="btnAddPet" type="button">+ Islander</button>
+      <button id="btnOpenCreator" type="button">Edit Appearance</button>
+      <button id="btnSound" type="button">Audio: On</button>
+      <button id="btnReset" type="button">Reset</button>
     </div>
   </header>
 
-  <main>
-    <!-- LEFT PANEL: Care & Stats -->
-    <section class="panel">
-      <h2>Pet Vitals</h2>
-      <div class="stat-group">
-        <div class="stat-row">
-          <div class="stat-label"><span>🍖 Hunger</span><span id="valHunger">80%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHunger"></div></div>
+  <main class="layout">
+    <aside class="card">
+      <h2>Islanders</h2>
+      <div id="petTabs" class="tabs"></div>
+
+      <div class="vitals">
+        <div class="vital">
+          <div class="vital-head"><span>Hunger</span><span id="valHunger">80%</span></div>
+          <div class="meter"><div id="barHunger" class="meter-fill"></div></div>
         </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>⚡ Energy</span><span id="valEnergy">85%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barEnergy"></div></div>
+        <div class="vital">
+          <div class="vital-head"><span>Energy</span><span id="valEnergy">85%</span></div>
+          <div class="meter"><div id="barEnergy" class="meter-fill"></div></div>
         </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>🫧 Hygiene</span><span id="valHygiene">90%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHygiene"></div></div>
+        <div class="vital">
+          <div class="vital-head"><span>Hygiene</span><span id="valHygiene">90%</span></div>
+          <div class="meter"><div id="barHygiene" class="meter-fill"></div></div>
         </div>
-        <div class="stat-row">
-          <div class="stat-label"><span>💖 Happiness</span><span id="valHappiness">75%</span></div>
-          <div class="bar-bg"><div class="bar-fill" id="barHappiness"></div></div>
+        <div class="vital">
+          <div class="vital-head"><span>Happiness</span><span id="valHappiness">75%</span></div>
+          <div class="meter"><div id="barHappiness" class="meter-fill"></div></div>
         </div>
       </div>
 
-      <h2>Direct Care</h2>
-      <div class="care-grid">
-        <button class="care-btn" id="actFeed"><span class="icon">🍙</span>Feed Snack</button>
-        <button class="care-btn" id="actClean"><span class="icon">🧽</span>Scrub Clean</button>
-        <button class="care-btn" id="actPlay"><span class="icon">🎾</span>Toss Ball</button>
-        <button class="care-btn" id="actNap"><span class="icon">💤</span>Toggle Nap</button>
+      <h2>Care</h2>
+      <div class="actions-grid">
+        <button id="actFeed" type="button">Feed</button>
+        <button id="actClean" type="button">Clean</button>
+        <button id="actPlay" type="button">Toss Ball</button>
+        <button id="actNap" type="button">Nap</button>
       </div>
 
-      <h2>Teach Catchphrase</h2>
-      <div style="display:flex; gap:6px;">
-        <input type="text" id="inputPhrase" placeholder="e.g. Sheesh! / Boing!" maxlength="24" style="flex:1;" />
-        <button id="btnTeach">Teach</button>
-      </div>
-      <div style="font-size:0.75rem; color:var(--muted);" id="phraseList"></div>
-    </section>
+      <h2>Catchphrases</h2>
+      <form id="phraseForm" class="phrase-form">
+        <input id="inputPhrase" type="text" maxlength="24" placeholder="Add phrase..." />
+        <button type="submit">Add</button>
+      </form>
+      <p id="phraseList" class="muted-text"></p>
+    </aside>
 
-    <!-- CENTER VIEWPORT: Autonomous Island -->
-    <section class="viewport-wrap">
-      <div class="hud-overlay">
-        <div class="pill-tag" id="hudName">Mochi • Stage: Sprout</div>
-        <div class="pill-tag" id="hudState">State: Wandering</div>
+    <section class="stage">
+      <div class="stage-bar">
+        <span id="hudSelected">Selected: -</span>
+        <span class="muted-text">Click an islander to select</span>
       </div>
       <canvas id="islandCanvas"></canvas>
     </section>
 
-    <!-- RIGHT PANEL: Personality Growth & Episodic Memory -->
-    <section class="panel">
-      <h2>Personality Drift</h2>
-      <div id="personalityContainer" style="display:flex; flex-direction:column; gap:9px;"></div>
+    <aside class="card">
+      <h2>Personality</h2>
+      <div id="personalityContainer" class="traits"></div>
 
-      <h2>Core Memories</h2>
-      <div class="memory-list" id="memoryLog"></div>
-    </section>
+      <h2>Relationships</h2>
+      <div id="relationLog" class="feed"></div>
+
+      <h2>Island Log</h2>
+      <div id="memoryLog" class="feed"></div>
+    </aside>
   </main>
 
-  <!-- CREATOR MODAL (Unified Pet DNA Editor) -->
   <dialog id="creatorModal">
-    <h2 style="font-size:1.1rem; color:var(--ink);">🧬 Unified Pet DNA Builder (2D Paper-Doll Layer)</h2>
-    <p style="font-size:0.78rem; color:var(--muted); margin:4px 0 0;">
-      Stored as parametric DNA JSON so the same creature can seamlessly project into 3D later.
-    </p>
-    <div class="modal-grid">
-      <div class="preview-box">
-        <canvas id="previewCanvas" width="180" height="180"></canvas>
-        <small style="color:var(--muted); margin-top:6px;">Live Rig Preview</small>
-      </div>
-      <div class="form-grid">
-        <div class="form-field">
-          <label>Name</label>
-          <input type="text" id="dnaName" maxlength="16" />
+    <form id="creatorForm" method="dialog">
+      <h2>Islander Appearance</h2>
+      <p id="modalTargetName" class="muted-text"></p>
+
+      <div class="modal-body">
+        <div class="preview-pane">
+          <canvas id="previewCanvas" width="180" height="180"></canvas>
         </div>
-        <div class="form-field">
-          <label>Body Color</label>
-          <input type="color" id="dnaColor" />
-        </div>
-        <div class="form-field">
-          <label>Body Silhouette</label>
-          <select id="dnaBody">
-            <option value="pill">Pill Blob</option>
-            <option value="chonk">Round Chonk</option>
-            <option value="pear">Pear Drop</option>
-            <option value="bean">Wiggly Bean</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Ears / Headgear</label>
-          <select id="dnaEars">
-            <option value="none">None</option>
-            <option value="bunny">Bunny Ears</option>
-            <option value="cat">Cat Ears</option>
-            <option value="sprout">Leaf Sprout</option>
-            <option value="horns">Lil Horns</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Eyes</label>
-          <select id="dnaEyes">
-            <option value="dot">Classic Dots</option>
-            <option value="star">Sparkle Eyes</option>
-            <option value="sleepy">Half-Lid Chill</option>
-            <option value="derp">Goofy Derp</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Mouth</label>
-          <select id="dnaMouth">
-            <option value="cat">Cat :3</option>
-            <option value="smile">Happy D</option>
-            <option value="blep">Tiny Blep</option>
-            <option value="squiggle">Wavy ~</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label>Width Scale</label>
-          <input type="range" id="dnaScaleX" min="0.75" max="1.35" step="0.05" />
-        </div>
-        <div class="form-field">
-          <label>Height Scale</label>
-          <input type="range" id="dnaScaleY" min="0.75" max="1.35" step="0.05" />
+
+        <div class="fields">
+          <label>Name <input id="dnaName" type="text" maxlength="16" required /></label>
+          <label>Color <input id="dnaColor" type="color" /></label>
+          <label>Body
+            <select id="dnaBody">
+              <option value="pill">Pill</option>
+              <option value="chonk">Round</option>
+              <option value="pear">Pear</option>
+              <option value="bean">Bean</option>
+            </select>
+          </label>
+          <label>Headgear
+            <select id="dnaEars">
+              <option value="none">None</option>
+              <option value="bunny">Bunny</option>
+              <option value="cat">Cat</option>
+              <option value="sprout">Sprout</option>
+              <option value="horns">Horns</option>
+            </select>
+          </label>
+          <label>Eyes
+            <select id="dnaEyes">
+              <option value="dot">Dot</option>
+              <option value="star">Star</option>
+              <option value="sleepy">Sleepy</option>
+              <option value="derp">Wide</option>
+            </select>
+          </label>
+          <label>Mouth
+            <select id="dnaMouth">
+              <option value="cat">Cat</option>
+              <option value="smile">Smile</option>
+              <option value="blep">Blep</option>
+              <option value="squiggle">Wave</option>
+            </select>
+          </label>
+          <label>Width <input id="dnaScaleX" type="range" min="0.75" max="1.35" step="0.05" /></label>
+          <label>Height <input id="dnaScaleY" type="range" min="0.75" max="1.35" step="0.05" /></label>
         </div>
       </div>
-    </div>
-    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
-      <button id="btnCloseCreator">Cancel</button>
-      <button class="primary" id="btnSaveDNA">Save Pet DNA</button>
-    </div>
+
+      <div class="modal-footer">
+        <button id="btnCancelCreator" type="button">Cancel</button>
+        <button id="btnSaveCreator" type="submit" class="accent">Save</button>
+      </div>
+    </form>
   </dialog>
 
-<script>
-/**
- * KIBIMORI v0.1 — Single-Player Care & Autonomous Pet Sandbox
- * Architecture: Parametric Pet DNA + Deterministic Personality Drift + Autonomous State Machine
- */
-
-const STORAGE_KEY = 'kibimori_save_v1';
-
-// Default Unified Pet DNA (Designed to map cleanly to 3D primitives later)
-const defaultState = () => ({
-  dna: {
-    name: 'Mochi',
-    color: '#ff9aa2',
-    body: 'pill',
-    ears: 'sprout',
-    eyes: 'dot',
-    mouth: 'cat',
-    scaleX: 1.0,
-    scaleY: 1.0,
-    voicePitch: 440
-  },
-  stats: {
-    hunger: 80,
-    energy: 85,
-    hygiene: 90,
-    happiness: 75
-  },
-  // 0 to 100 scale (50 = neutral)
-  personality: {
-    social: 55,   // Shy (0) <-> Outgoing (100)
-    energy: 60,   // Chill (0) <-> Hyper (100)
-    chaos: 45,    // Sweet (0) <-> Chaotic (100)
-    logic: 40,    // Goofy (0) <-> Logical (100)
-    neatness: 65  // Messy (0) <-> Neat (100)
-  },
-  catchphrases: ['Kibi!', 'Bloop~'],
-  favoriteFood: 'Spicy Curry',
-  hatedFood: 'Soggy Broccoli',
-  memories: [
-    { text: 'Hatched on Kibimori Island!', time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }
-  ]
-});
-
-let gameState = loadGame();
-let soundEnabled = true;
-
-// Runtime Autonomous Agent State
-const agent = {
-  x: 320,
-  y: 260,
-  vx: 0,
-  vy: 0,
-  targetX: 320,
-  targetY: 260,
-  state: 'WANDERING', // WANDERING | IDLE | SLEEPING | CHASING_BALL | ZOOMIES
-  stateTimer: 3,
-  bubbleText: '',
-  bubbleTimer: 0,
-  bouncePhase: 0,
-  facing: 1
-};
-
-let ball = null; // { x, y, vx, vy, active }
-
-// --- AUDIO SYNTH (Web Audio API Gibberish Blips) ---
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-function playBlip(freqMultiplier = 1, duration = 0.08) {
-  if (!soundEnabled) return;
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = gameState.personality.chaos > 65 ? 'sawtooth' : 'triangle';
-  const base = gameState.dna.voicePitch * freqMultiplier;
-  osc.frequency.setValueAtTime(base, audioCtx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(base * 1.25, audioCtx.currentTime + duration);
-
-  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration);
-}
-
-// --- PERSISTENCE & MEMORY ---
-function loadGame() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : defaultState();
-  } catch {
-    return defaultState();
-  }
-}
-
-function saveGame() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
-}
-
-function addMemory(text) {
-  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  gameState.memories.unshift({ text, time });
-  if (gameState.memories.length > 25) gameState.memories.pop();
-  renderMemories();
-  saveGame();
-}
-
-function speak(text, pitch = 1) {
-  agent.bubbleText = text;
-  agent.bubbleTimer = 3.5;
-  playBlip(pitch, 0.1);
-}
-
-function driftPersonality(trait, delta) {
-  gameState.personality[trait] = Math.max(0, Math.min(100, gameState.personality[trait] + delta));
-  renderPersonality();
-}
-
-// --- CARE ACTIONS ---
-const foods = [
-  { name: 'Onigiri', hunger: 18, happy: 5, chaos: 0 },
-  { name: 'Spicy Curry', hunger: 25, happy: 12, chaos: 4 },
-  { name: 'Strawberry Mochi', hunger: 14, happy: 15, chaos: -2 },
-  { name: 'Mystery Stew', hunger: 20, happy: -4, chaos: 6 },
-  { name: 'Soggy Broccoli', hunger: 12, happy: -10, chaos: 1 }
-];
-
-document.getElementById('actFeed').onclick = () => {
-  if (agent.state === 'SLEEPING') {
-    speak('Zzz... too sleepy to eat...', 0.7);
-    return;
-  }
-  const food = foods[Math.floor(Math.random() * foods.length)];
-  gameState.stats.hunger = Math.min(100, gameState.stats.hunger + food.hunger);
-  gameState.stats.happiness = Math.min(100, Math.max(0, gameState.stats.happiness + food.happy));
-  gameState.stats.hygiene = Math.max(0, gameState.stats.hygiene - 4);
-  driftPersonality('chaos', food.chaos);
-
-  if (food.name === gameState.favoriteFood) {
-    gameState.stats.happiness = Math.min(100, gameState.stats.happiness + 15);
-    speak(`OMG!! ${food.name}!! ❤️`, 1.4);
-    addMemory(`Ate ${food.name} and ascended with joy!`);
-  } else if (food.name === gameState.hatedFood) {
-    speak(`Blegh! Not ${food.name}!`, 0.65);
-    addMemory(`Was forced to eat ${food.name}. Betrayal.`);
-  } else {
-    speak(`Nom nom! (${food.name})`, 1.1);
-    addMemory(`Ate a tasty ${food.name}.`);
-  }
-  updateUI();
-};
-
-document.getElementById('actClean').onclick = () => {
-  gameState.stats.hygiene = 100;
-  gameState.stats.happiness = Math.min(100, gameState.stats.happiness + 6);
-  driftPersonality('neatness', 3);
-  speak('Sparkly clean! ✨', 1.3);
-  addMemory('Got a thorough sponge bath.');
-  updateUI();
-};
-
-document.getElementById('actPlay').onclick = () => {
-  if (gameState.stats.energy < 15) {
-    speak('Too tired to chase...', 0.75);
-    return;
-  }
-  const canvas = document.getElementById('islandCanvas');
-  ball = {
-    x: Math.random() * (canvas.width - 120) + 60,
-    y: Math.random() * (canvas.height - 140) + 80,
-    vx: (Math.random() - 0.5) * 180,
-    vy: (Math.random() - 0.5) * 180,
-    bounces: 0
-  };
-  agent.state = 'CHASING_BALL';
-  agent.stateTimer = 8;
-  driftPersonality('energy', 2.5);
-  driftPersonality('social', 1.5);
-  speak('BALL!! 🎾', 1.35);
-};
-
-document.getElementById('actNap').onclick = () => {
-  if (agent.state === 'SLEEPING') {
-    agent.state = 'WANDERING';
-    agent.stateTimer = 3;
-    speak('Wide awake!', 1.15);
-  } else {
-    agent.state = 'SLEEPING';
-    agent.stateTimer = 999;
-    speak('Goodnight... 💤', 0.8);
-    addMemory('Curled up for a cozy nap.');
-  }
-};
-
-document.getElementById('btnTeach').onclick = () => {
-  const input = document.getElementById('inputPhrase');
-  const val = input.value.trim();
-  if (!val) return;
-  gameState.catchphrases.push(val);
-  if (gameState.catchphrases.length > 6) gameState.catchphrases.shift();
-  input.value = '';
-  speak(`"${val}"!!`, 1.25);
-  addMemory(`Learned a new catchphrase: "${val}"`);
-  renderPhrases();
-};
-
-document.getElementById('btnSound').onclick = (e) => {
-  soundEnabled = !soundEnabled;
-  e.target.textContent = soundEnabled ? '🔊 Synth: ON' : '🔇 Synth: OFF';
-};
-
-document.getElementById('btnReset').onclick = () => {
-  if (confirm('Reset your Kibimori island save?')) {
-    gameState = defaultState();
-    saveGame();
-    updateUI();
-    renderPersonality();
-    renderMemories();
-    renderPhrases();
-  }
-};
-
-// --- AUTONOMOUS AI LOOP ---
-function updateAI(dt, width, height) {
-  // Stat decay
-  const isSleeping = agent.state === 'SLEEPING';
-  gameState.stats.hunger = Math.max(0, gameState.stats.hunger - dt * 0.65);
-  gameState.stats.hygiene = Math.max(0, gameState.stats.hygiene - dt * 0.35);
-  gameState.stats.energy = isSleeping
-    ? Math.min(100, gameState.stats.energy + dt * 3.2)
-    : Math.max(0, gameState.stats.energy - dt * 0.45);
-
-  if (gameState.stats.hunger < 25 || gameState.stats.hygiene < 25) {
-    gameState.stats.happiness = Math.max(0, gameState.stats.happiness - dt * 0.6);
-    driftPersonality('neatness', -dt * 0.15);
-  }
-
-  // Wake up automatically when rested
-  if (isSleeping && gameState.stats.energy >= 98) {
-    agent.state = 'WANDERING';
-    speak('Feeling refreshed! ☀️', 1.2);
-  }
-
-  // Bubble timer
-  if (agent.bubbleTimer > 0) agent.bubbleTimer -= dt;
-
-  // Ball physics
-  if (ball) {
-    ball.x += ball.vx * dt;
-    ball.y += ball.vy * dt;
-    ball.vx *= 0.985;
-    ball.vy *= 0.985;
-    if (ball.x < 40 || ball.x > width - 40) ball.vx *= -1;
-    if (ball.y < 70 || ball.y > height - 40) ball.vy *= -1;
-  }
-
-  // State transitions
-  agent.stateTimer -= dt;
-  if (agent.stateTimer <= 0 && !isSleeping) {
-    ball = null;
-    const roll = Math.random();
-    if (gameState.stats.energy < 15) {
-      agent.state = 'SLEEPING';
-      agent.stateTimer = 25;
-      speak('So sleepy... 💤', 0.75);
-    } else if (roll < 0.2 && gameState.personality.chaos > 60) {
-      agent.state = 'ZOOMIES';
-      agent.stateTimer = 4;
-      pickRandomTarget(width, height);
-      const phrase = gameState.catchphrases[Math.floor(Math.random() * gameState.catchphrases.length)];
-      speak(`ZOOMIES!! ${phrase}`, 1.45);
-    } else if (roll < 0.65) {
-      agent.state = 'WANDERING';
-      agent.stateTimer = 3 + Math.random() * 4;
-      pickRandomTarget(width, height);
-    } else {
-      agent.state = 'IDLE';
-      agent.stateTimer = 2.5 + Math.random() * 3;
-      triggerRandomThought();
-    }
-  }
-
-  // Movement execution
-  if (agent.state === 'CHASING_BALL' && ball) {
-    agent.targetX = ball.x;
-    agent.targetY = ball.y;
-    const dist = Math.hypot(ball.x - agent.x, ball.y - agent.y);
-    if (dist < 28) {
-      ball.vx = (Math.random() - 0.5) * 260;
-      ball.vy = (Math.random() - 0.5) * 260;
-      gameState.stats.happiness = Math.min(100, gameState.stats.happiness + 4);
-      gameState.stats.energy = Math.max(0, gameState.stats.energy - 2);
-      playBlip(1.3, 0.06);
-    }
-  }
-
-  if (agent.state === 'WANDERING' || agent.state === 'ZOOMIES' || agent.state === 'CHASING_BALL') {
-    const dx = agent.targetX - agent.x;
-    const dy = agent.targetY - agent.y;
-    const dist = Math.hypot(dx, dy);
-    const baseSpeed = agent.state === 'ZOOMIES' ? 210 : (65 + gameState.personality.energy * 0.7);
-
-    if (dist > 6) {
-      agent.x += (dx / dist) * baseSpeed * dt;
-      agent.y += (dy / dist) * baseSpeed * dt;
-      agent.facing = dx >= 0 ? 1 : -1;
-      agent.bouncePhase += dt * (agent.state === 'ZOOMIES' ? 18 : 10);
-    } else if (agent.state === 'ZOOMIES') {
-      pickRandomTarget(width, height);
-    }
-  } else {
-    agent.bouncePhase += dt * 3;
-  }
-
-  document.getElementById('hudState').textContent = `State: ${agent.state.replace('_', ' ')}`;
-}
-
-function pickRandomTarget(w, h) {
-  agent.targetX = 70 + Math.random() * (w - 140);
-  agent.targetY = 100 + Math.random() * (h - 160);
-}
-
-function triggerRandomThought() {
-  if (gameState.stats.hunger < 35) {
-    speak('My tummy is rumbling... 🍙', 0.85);
-    return;
-  }
-  if (gameState.stats.hygiene < 35) {
-    speak('I feel kinda sticky... 🫧', 0.85);
-    return;
-  }
-  const thoughts = [
-    gameState.catchphrases[Math.floor(Math.random() * gameState.catchphrases.length)],
-    'Wonder if friends will visit soon...',
-    'Clouds look like giant dumplings.',
-    'Do crabs think fish are flying?',
-    'Vibing on the island~ 🌿'
-  ];
-  speak(thoughts[Math.floor(Math.random() * thoughts.length)], 1.05);
-}
-
-// --- PROCEDURAL 2D PAPER-DOLL RENDERER (Reads Unified Pet DNA) ---
-function drawPet(ctx, x, y, dna, phase, isSleeping, isDirty) {
-  ctx.save();
-  ctx.translate(x, y);
-
-  // Squash & stretch
-  const squash = isSleeping ? 0.03 : Math.sin(phase) * 0.08;
-  const sx = dna.scaleX * (1 + squash);
-  const sy = dna.scaleY * (1 - squash);
-  const hopY = isSleeping ? 6 : -Math.abs(Math.sin(phase)) * 8;
-
-  // Ground shadow
-  ctx.fillStyle = 'rgba(43, 45, 66, 0.18)';
-  ctx.beginPath();
-  ctx.ellipse(0, 34 * dna.scaleY, 32 * dna.scaleX, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.translate(0, hopY);
-  ctx.scale(sx, sy);
-
-  // Little feet
-  ctx.fillStyle = '#2b2d42';
-  const footOffset = isSleeping ? 0 : Math.sin(phase) * 5;
-  ctx.beginPath();
-  ctx.ellipse(-14, 30 + footOffset, 8, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(14, 30 - footOffset, 8, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Ears / Headgear socket
-  ctx.fillStyle = dna.color;
-  ctx.strokeStyle = '#2b2d42';
-  ctx.lineWidth = 3;
-
-  if (dna.ears === 'bunny') {
-    ctx.beginPath();
-    ctx.ellipse(-14, -46, 7, 20, -0.15, 0, Math.PI * 2);
-    ctx.ellipse(14, -46, 7, 20, 0.15, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  } else if (dna.ears === 'cat') {
-    ctx.beginPath();
-    ctx.moveTo(-26, -22); ctx.lineTo(-18, -46); ctx.lineTo(-4, -28);
-    ctx.moveTo(26, -22); ctx.lineTo(18, -46); ctx.lineTo(4, -28);
-    ctx.fill(); ctx.stroke();
-  } else if (dna.ears === 'sprout') {
-    ctx.beginPath();
-    ctx.moveTo(0, -32); ctx.quadraticCurveTo(0, -48, 12, -50);
-    ctx.stroke();
-    ctx.fillStyle = '#52b788';
-    ctx.beginPath();
-    ctx.ellipse(14, -50, 9, 5, -0.3, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  } else if (dna.ears === 'horns') {
-    ctx.fillStyle = '#ffd166';
-    ctx.beginPath();
-    ctx.moveTo(-20, -26); ctx.lineTo(-26, -44); ctx.lineTo(-10, -30);
-    ctx.moveTo(20, -26); ctx.lineTo(26, -44); ctx.lineTo(10, -30);
-    ctx.fill(); ctx.stroke();
-  }
-
-  // Main Torso Primitive
-  ctx.fillStyle = dna.color;
-  ctx.beginPath();
-  if (dna.body === 'chonk') {
-    ctx.arc(0, 0, 34, 0, Math.PI * 2);
-  } else if (dna.body === 'pear') {
-    ctx.moveTo(0, -34);
-    ctx.bezierCurveTo(26, -34, 38, 32, 0, 32);
-    ctx.bezierCurveTo(-38, 32, -26, -34, 0, -34);
-  } else if (dna.body === 'bean') {
-    ctx.ellipse(0, 0, 27, 36, 0.12, 0, Math.PI * 2);
-  } else {
-    // pill
-    ctx.roundRect(-28, -34, 56, 66, 28);
-  }
-  ctx.fill();
-  ctx.stroke();
-
-  // Stub Arms
-  ctx.fillStyle = dna.color;
-  ctx.beginPath();
-  ctx.ellipse(-30, 4, 7, 11, 0.4, 0, Math.PI * 2);
-  ctx.ellipse(30, 4, 7, 11, -0.4, 0, Math.PI * 2);
-  ctx.fill(); ctx.stroke();
-
-  // Face Socket
-  ctx.fillStyle = '#2b2d42';
-  if (isSleeping) {
-    ctx.beginPath();
-    ctx.moveTo(-16, -4); ctx.lineTo(-6, -4);
-    ctx.moveTo(6, -4); ctx.lineTo(16, -4);
-    ctx.stroke();
-  } else if (dna.eyes === 'star') {
-    ctx.fillText('✦', -17, 0);
-    ctx.fillText('✦', 7, 0);
-  } else if (dna.eyes === 'sleepy') {
-    ctx.beginPath();
-    ctx.arc(-11, -4, 4, 0, Math.PI);
-    ctx.arc(11, -4, 4, 0, Math.PI);
-    ctx.fill();
-  } else if (dna.eyes === 'derp') {
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(-11, -5, 6, 0, Math.PI * 2); ctx.arc(11, -5, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2b2d42';
-    ctx.beginPath(); ctx.arc(-13, -5, 2.5, 0, Math.PI * 2); ctx.arc(13, -4, 2.5, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.beginPath();
-    ctx.arc(-11, -5, 4, 0, Math.PI * 2);
-    ctx.arc(11, -5, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Mouth
-  ctx.beginPath();
-  if (dna.mouth === 'smile') {
-    ctx.arc(0, 5, 7, 0, Math.PI);
-    ctx.stroke();
-  } else if (dna.mouth === 'blep') {
-    ctx.moveTo(-6, 6); ctx.lineTo(6, 6); ctx.stroke();
-    ctx.fillStyle = '#ff6b6b';
-    ctx.beginPath(); ctx.arc(0, 8, 4, 0, Math.PI); ctx.fill(); ctx.stroke();
-  } else if (dna.mouth === 'squiggle') {
-    ctx.moveTo(-8, 7); ctx.quadraticCurveTo(-4, 3, 0, 7); ctx.quadraticCurveTo(4, 11, 8, 7);
-    ctx.stroke();
-  } else {
-    // :3
-    ctx.arc(-4, 6, 4, 0, Math.PI);
-    ctx.arc(4, 6, 4, 0, Math.PI);
-    ctx.stroke();
-  }
-
-  // Dirt smudges if hygiene is low
-  if (isDirty) {
-    ctx.fillStyle = 'rgba(121, 85, 72, 0.55)';
-    ctx.beginPath();
-    ctx.arc(-14, 14, 5, 0, Math.PI * 2);
-    ctx.arc(16, -12, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
-}
-
-function drawIsland(ctx, w, h) {
-  // Sky & Ocean backdrop
-  ctx.fillStyle = '#a8dadc';
-  ctx.fillRect(0, 0, w, h);
-
-  // Sandy beach ring
-  ctx.fillStyle = '#faedcd';
-  ctx.beginPath();
-  ctx.ellipse(w / 2, h / 2 + 20, w * 0.44, h * 0.38, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Lush grass patch
-  ctx.fillStyle = '#b7e4c7';
-  ctx.beginPath();
-  ctx.ellipse(w / 2, h / 2 + 16, w * 0.38, h * 0.31, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Cozy decorative props (Pond & Tree)
-  ctx.fillStyle = '#4ea8de';
-  ctx.beginPath();
-  ctx.ellipse(w * 0.25, h * 0.62, 38, 20, 0.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Ball if active
-  if (ball) {
-    ctx.fillStyle = '#ffd166';
-    ctx.strokeStyle = '#2b2d42';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(ball.x, ball.y, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // Draw Pet
-  drawPet(
-    ctx,
-    agent.x,
-    agent.y,
-    gameState.dna,
-    agent.bouncePhase,
-    agent.state === 'SLEEPING',
-    gameState.stats.hygiene < 40
-  );
-
-  // Speech / Thought Bubble
-  if (agent.bubbleTimer > 0 && agent.bubbleText) {
-    ctx.font = 'bold 13px Segoe UI, sans-serif';
-    const textW = ctx.measureText(agent.bubbleText).width;
-    const boxW = textW + 22;
-    const bx = Math.max(12, Math.min(w - boxW - 12, agent.x - boxW / 2));
-    const by = agent.y - 82 * gameState.dna.scaleY;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#2b2d42';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, boxW, 28, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#2b2d42';
-    ctx.fillText(agent.bubbleText, bx + 11, by + 18);
-  }
-}
-
-// --- UI BINDINGS & CUSTOMIZER ---
-function updateUI() {
-  const s = gameState.stats;
-  const setBar = (id, val, color) => {
-    document.getElementById('val' + id).textContent = Math.round(val) + '%';
-    const el = document.getElementById('bar' + id);
-    el.style.width = val + '%';
-    el.style.background = val < 30 ? '#ff6b6b' : color;
-  };
-  setBar('Hunger', s.hunger, '#ff9f1c');
-  setBar('Energy', s.energy, '#4ecdc4');
-  setBar('Hygiene', s.hygiene, '#4ea8de');
-  setBar('Happiness', s.happiness, '#ff6b6b');
-  document.getElementById('hudName').textContent = `${gameState.dna.name} • Stage: Sprout`;
-}
-
-function renderPersonality() {
-  const traits = [
-    { key: 'social', left: 'Shy', right: 'Outgoing' },
-    { key: 'energy', left: 'Chill', right: 'Hyper' },
-    { key: 'chaos', left: 'Sweet', right: 'Chaotic' },
-    { key: 'logic', left: 'Goofy', right: 'Logical' },
-    { key: 'neatness', left: 'Messy', right: 'Neat' }
-  ];
-  const container = document.getElementById('personalityContainer');
-  container.innerHTML = traits.map(t => `
-    <div class="trait-row">
-      <div class="trait-ends"><span>${t.left}</span><span>${t.right}</span></div>
-      <div class="trait-bar"><div class="trait-pip" style="left:${gameState.personality[t.key]}%"></div></div>
-    </div>
-  `).join('');
-}
-
-function renderMemories() {
-  const log = document.getElementById('memoryLog');
-  log.innerHTML = gameState.memories.map(m => `
-    <div class="memory-item">
-      <span class="memory-time">${m.time}</span>
-      ${m.text}
-    </div>
-  `).join('');
-}
-
-function renderPhrases() {
-  document.getElementById('phraseList').textContent = 'Vocab: ' + gameState.catchphrases.join(' • ');
-}
-
-// Creator Modal Logic
-const modal = document.getElementById('creatorModal');
-const previewCanvas = document.getElementById('previewCanvas');
-const previewCtx = previewCanvas.getContext('2d');
-
-function getDraftDNA() {
-  return {
-    ...gameState.dna,
-    name: document.getElementById('dnaName').value.trim() || 'Mochi',
-    color: document.getElementById('dnaColor').value,
-    body: document.getElementById('dnaBody').value,
-    ears: document.getElementById('dnaEars').value,
-    eyes: document.getElementById('dnaEyes').value,
-    mouth: document.getElementById('dnaMouth').value,
-    scaleX: parseFloat(document.getElementById('dnaScaleX').value),
-    scaleY: parseFloat(document.getElementById('dnaScaleY').value)
-  };
-}
-
-function renderPreview() {
-  previewCtx.clearRect(0, 0, 180, 180);
-  drawPet(previewCtx, 90, 100, getDraftDNA(), 0, false, false);
-}
-
-document.getElementById('btnOpenCreator').onclick = () => {
-  const d = gameState.dna;
-  document.getElementById('dnaName').value = d.name;
-  document.getElementById('dnaColor').value = d.color;
-  document.getElementById('dnaBody').value = d.body;
-  document.getElementById('dnaEars').value = d.ears;
-  document.getElementById('dnaEyes').value = d.eyes;
-  document.getElementById('dnaMouth').value = d.mouth;
-  document.getElementById('dnaScaleX').value = d.scaleX;
-  document.getElementById('dnaScaleY').value = d.scaleY;
-  renderPreview();
-  modal.showModal();
-};
-
-['dnaName','dnaColor','dnaBody','dnaEars','dnaEyes','dnaMouth','dnaScaleX','dnaScaleY'].forEach(id => {
-  document.getElementById(id).addEventListener('input', renderPreview);
-});
-
-document.getElementById('btnCloseCreator').onclick = () => modal.close();
-document.getElementById('btnSaveDNA').onclick = () => {
-  gameState.dna = getDraftDNA();
-  saveGame();
-  updateUI();
-  addMemory(`Morphed appearance into a new look!`);
-  speak('New look, who dis? ✨', 1.3);
-  modal.close();
-};
-
-// --- MAIN LOOP ---
-const canvas = document.getElementById('islandCanvas');
-const ctx = canvas.getContext('2d');
-
-function resizeCanvas() {
-  const rect = canvas.parentElement.getBoundingClientRect();
-  canvas.width = rect.width;
-  canvas.height = rect.height;
-}
-window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
-
-updateUI();
-renderPersonality();
-renderMemories();
-renderPhrases();
-
-let lastTime = performance.now();
-let saveTimer = 0;
-
-function loop(now) {
-  const dt = Math.min(0.1, (now - lastTime) / 1000);
-  lastTime = now;
-
-  updateAI(dt, canvas.width, canvas.height);
-  drawIsland(ctx, canvas.width, canvas.height);
-
-  saveTimer += dt;
-  if (saveTimer > 5) {
-    updateUI();
-    saveGame();
-    saveTimer = 0;
-  }
-
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-</script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
