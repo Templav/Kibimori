@@ -1,0 +1,892 @@
+﻿// src/main.js
+import { AudioEngine, TutorialManager } from "./modules/core-pet-ux.js";
+import { CUSTOM_OPTIONS, STYLE_PRESETS, createDefaultCustomization, PlayerAvatarRenderer, PetRendererV2 } from "./modules/customization-studio.js";
+import { TECHS, CIVICS, DISTRICTS, GOVERNMENTS, POLICY_CARDS, ISLAND_DECISIONS, DISTRICT_PLOTS, ERAS, createDefaultCivState, CivEngine } from "./modules/civ-progression.js";
+import { COMMODITIES, TRADE_DESTINATIONS, LOCALS_CATALOG, createDefaultEconomyState, EconomyEngine } from "./modules/locals-economy.js";
+import { createDefaultMotives, SimsLifestyleEngine } from "./modules/sims-npc-ai.js";
+import { ECO_SPECIES, createDefaultSporeFarm, SporeFarmEngine } from "./modules/spore-farming.js";
+import { LivingIslandEngine } from "./modules/island-world.js";
+import { OvercookedLunchEngine } from "./modules/overcooked-lunch.js";
+import { CasinoDenController } from "./modules/casino-den.js";
+import { createDefaultCustomRig, SkeletonRigRenderer, SpriteDrawController } from "./modules/rig-draw-studio.js";
+import { TOOL_TIERS, FOODS } from "./modules/progression-sandbox.js";
+import { UmaDerbyEngine } from "./modules/uma-race-engine.js";
+
+const SAVE_KEY = "suncrest_isle_v5";
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const WEATHERS = ["Sunny", "Breezy", "Rainy", "Starfall"];
+
+function createInitialState(mode = "survival") {
+  const custom = createDefaultCustomization();
+  const creative = mode === "creative";
+  const civ = createDefaultCivState();
+  if (creative) {
+    civ.era = 3; civ.eraScore = 70; civ.ageType = "Golden Age"; civ.government = "utopia";
+    for (const t of TECHS) civ.unlockedTechs[t.id] = true;
+    for (const c of CIVICS) civ.unlockedCivics[c.id] = true;
+    civ.plots = { plot_north: "campus", plot_plaza_w: "theater", plot_plaza_e: "entertainment", plot_mines: "industrial", plot_harbor: "harbor", plot_seaside: "commercial" };
+  }
+  return {
+    version: 5, mode, modeChosen: false, day: 1, seasonIdx: 0, weather: "Sunny",
+    coins: creative ? 9999 : 150,
+    custom, customRig: createDefaultCustomRig(),
+    pet: { ...custom.pet, hunger: 76, energy: 95, happiness: 85 },
+    motives: createDefaultMotives(),
+    tools: { axe: creative ? 3 : 0, pickaxe: creative ? 3 : 0 },
+    skills: { foraging: { xp: 0, level: creative ? 5 : 1 }, mining: { xp: 0, level: creative ? 5 : 1 }, cooking: { xp: 0, level: creative ? 5 : 1 }, athletics: { xp: 0, level: creative ? 5 : 1 }, racing: { xp: 0, level: creative ? 5 : 1 } },
+    inventory: creative
+      ? { wood: 99, stone: 99, berry: 50, herb: 50, fish: 30, copperOre: 50, ironOre: 50, crystal: 50, sandwich: 20, chowder: 20 }
+      : { wood: 8, stone: 6, berry: 4, herb: 3, fish: 1, copperOre: 2, ironOre: 0, crystal: 1, sandwich: 2, chowder: 0 },
+    tutorial: creative ? { pet: true, gather: true, feed: true, lunch_rush: true } : {},
+    civ, economy: createDefaultEconomyState(), sporeFarm: createDefaultSporeFarm(),
+    secrets: { aquaticFound: false },
+    woodChops: 0, oreMines: 0, fishCatches: 0, nodes: [],
+  };
+}
+
+class SuncrestGame {
+  constructor(audio, onRenderUI) {
+    this.audio = audio; this.onRenderUI = onRenderUI;
+    this.state = this.loadLocal();
+    if (!this.state.nodes?.length) this.spawnDailyNodes();
+    this._uiTick = 0;
+  }
+
+  loadLocal() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return createInitialState("survival");
+      const p = JSON.parse(raw), base = createInitialState(p.mode || "survival");
+      return {
+        ...base, ...p,
+        custom: { player: { ...base.custom.player, ...(p.custom?.player || {}) }, pet: { ...base.custom.pet, ...(p.custom?.pet || {}) }, island: { ...base.custom.island, ...(p.custom?.island || {}) } },
+        customRig: { ...base.customRig, ...(p.customRig || {}) },
+        motives: { ...base.motives, ...(p.motives || {}) },
+        civ: { ...base.civ, ...(p.civ || {}) },
+        economy: { ...base.economy, ...(p.economy || {}) },
+        sporeFarm: { ...base.sporeFarm, ...(p.sporeFarm || {}) },
+        secrets: { ...base.secrets, ...(p.secrets || {}) },
+      };
+    } catch { return createInitialState("survival"); }
+  }
+
+  switchGameMode(mode) {
+    this.state = createInitialState(mode);
+    this.state.modeChosen = true;
+    this.spawnDailyNodes();
+    this.saveLocal();
+  }
+
+  saveLocal() {
+    this.state.pet = { ...this.state.pet, ...this.state.custom.pet, hunger: this.state.motives.hunger, energy: this.state.motives.energy };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch {}
+    this.onRenderUI?.();
+  }
+
+  tickMotives(dt, activity) {
+    if (this.state.mode === "creative") return;
+    SimsLifestyleEngine.drain(this.state.motives, dt, activity);
+    this.state.pet.hunger = this.state.motives.hunger;
+    this.state.pet.energy = this.state.motives.energy;
+    this._uiTick += dt;
+    if (this._uiTick >= 1.5) { this._uiTick = 0; this.onRenderUI?.(); }
+  }
+
+  get seasonName() { return SEASONS[this.state.seasonIdx % SEASONS.length]; }
+
+  canPlaySports() {
+    if (this.state.mode === "creative") return { ok: true, reason: "" };
+    const mood = SimsLifestyleEngine.getMoodlet(this.state.motives);
+    if (mood.sportsLocked) return { ok: false, reason: `${this.state.custom.pet.name} is ${mood.label}! Eat food or rest at your Cottage first.` };
+    return { ok: true, reason: "" };
+  }
+
+  petCompanion() {
+    SimsLifestyleEngine.applyAction(this.state.motives, { social: 14, fun: 10 });
+    this.audio.petVoice(this.state.custom.pet.voicePitch, this.state.motives.hunger >= 25);
+    this.completeTutorial("pet");
+    CivEngine.triggerBoost(this.state.civ, "inspiration", "pet_bond");
+    this.saveLocal();
+    return `${this.state.custom.pet.name} purrs happily! (+Social, +Fun)`;
+  }
+
+  spawnDailyNodes() {
+    const deep = Boolean(this.state.civ.unlockedTechs.mining_tech);
+    this.state.nodes = [
+      { id: "tree_1", kind: "tree", label: "Oak Tree", x: 350, y: 360, hp: 4, maxHp: 4, drop: "wood" },
+      { id: "tree_2", kind: "tree", label: "Cedar Tree", x: 520, y: 510, hp: 5, maxHp: 5, drop: "wood" },
+      { id: "tree_3", kind: "tree", label: "Pine Tree", x: 380, y: 650, hp: 4, maxHp: 4, drop: "wood" },
+      { id: "bush_1", kind: "forage", label: "Berry Bush", x: 640, y: 660, hp: 2, maxHp: 2, drop: "berry" },
+      { id: "bush_2", kind: "forage", label: "Herb Patch", x: 930, y: 390, hp: 2, maxHp: 2, drop: "herb" },
+      { id: "ore_1", kind: "mine", label: "Copper Vein", x: 1680, y: 360, hp: 5, maxHp: 5, drop: "copperOre" },
+      { id: "ore_2", kind: "mine", label: deep ? "Crystal Vein" : "Granite Vein", x: 1820, y: 340, hp: deep ? 6 : 4, maxHp: deep ? 6 : 4, drop: deep ? "crystal" : "stone" },
+      { id: "ore_3", kind: "mine", label: deep ? "Iron Vein" : "Stone Outcrop", x: 1640, y: 550, hp: 5, maxHp: 5, drop: deep ? "ironOre" : "stone" },
+    ];
+  }
+
+  awardSkill(key, xp) {
+    const sk = this.state.skills[key]; if (!sk) return;
+    sk.xp += xp; while (sk.xp >= sk.level * 60) { sk.xp -= sk.level * 60; sk.level += 1; }
+  }
+
+  completeTutorial(stepId) {
+    if (this.state.tutorial[stepId]) return;
+    const step = TutorialManager.STEPS.find((s) => s.id === stepId);
+    this.state.tutorial[stepId] = true;
+    if (step) this.state.coins += step.reward;
+    this.audio.fanfare();
+    this.saveLocal();
+  }
+
+  boostAllLocals(amt) { for (const l of Object.values(this.state.economy.locals)) l.affinity = Math.min(100, l.affinity + amt); }
+
+  hitNode(nodeId) {
+    const node = this.state.nodes.find((n) => n.id === nodeId);
+    if (!node || node.hp <= 0) return { ok: false, msg: "Depleted! Sleep to respawn." };
+    const isMine = node.kind === "mine", isTree = node.kind === "tree";
+    const tool = isMine ? TOOL_TIERS[this.state.tools.pickaxe] : TOOL_TIERS[this.state.tools.axe];
+    const cost = this.state.mode === "creative" ? 0 : (node.kind === "forage" ? 3 : tool.energyCost);
+    if (this.state.motives.energy < cost) return { ok: false, msg: "Exhausted! Rest at Cottage or eat." };
+
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -cost, hunger: -2.5, hygiene: -2 });
+    const crit = Math.random() < tool.critChance + 0.1;
+    node.hp = Math.max(0, node.hp - (node.kind === "forage" ? 2 : tool.power) * (crit ? 2 : 1));
+    if (isTree) this.audio.chop(crit); else if (isMine) this.audio.mine(crit); else this.audio.forage();
+
+    const yields = {};
+    if (node.hp === 0) {
+      const qty = crit ? 3 : 2;
+      this.state.inventory[node.drop] = (this.state.inventory[node.drop] || 0) + qty;
+      yields[node.drop] = qty;
+      if (isTree && ++this.state.woodChops >= 3) CivEngine.triggerBoost(this.state.civ, "eureka", "gather_wood");
+      if (isMine && ++this.state.oreMines >= 3) CivEngine.triggerBoost(this.state.civ, "eureka", "mine_ore");
+      this.awardSkill(isMine ? "mining" : "foraging", 18);
+      this.completeTutorial("gather");
+    }
+    this.saveLocal();
+    return { ok: true, crit, broken: node.hp === 0, yields, kind: node.kind };
+  }
+
+  goFishing() {
+    if (this.state.mode !== "creative" && this.state.motives.energy < 8) return { ok: false, msg: "Too tired!" };
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -6, fun: 10 });
+    this.state.inventory.fish = (this.state.inventory.fish || 0) + 1;
+    if (++this.state.fishCatches >= 2) CivEngine.triggerBoost(this.state.civ, "eureka", "catch_fish");
+    this.audio.forage(); this.saveLocal();
+    return { ok: true, msg: "+1 Harbor Snapper!" };
+  }
+
+  feedPet(foodKey) {
+    const food = FOODS[foodKey];
+    if (!food || (this.state.inventory[foodKey] || 0) <= 0) return { ok: false, msg: "None in satchel!" };
+    this.state.inventory[foodKey] -= 1;
+    SimsLifestyleEngine.applyAction(this.state.motives, { hunger: food.hunger, energy: food.energy, comfort: 8 });
+    this.audio.petVoice(this.state.custom.pet.voicePitch, true);
+    this.completeTutorial("feed");
+    this.saveLocal();
+    return { ok: true, msg: `Shared ${food.name} with ${this.state.custom.pet.name}!` };
+  }
+
+  upgradeTool(toolKey) {
+    const nextIdx = (this.state.tools[toolKey] || 0) + 1, tier = TOOL_TIERS[nextIdx];
+    if (!tier) return { ok: false, msg: "Max tier!" };
+    if (this.state.coins < (tier.cost.coins || 0)) return { ok: false, msg: "Not enough coins." };
+    for (const [k, q] of Object.entries(tier.cost)) if (k !== "coins" && (this.state.inventory[k] || 0) < q) return { ok: false, msg: `Need ${q} ${k}` };
+    this.state.coins -= tier.cost.coins || 0;
+    for (const [k, q] of Object.entries(tier.cost)) if (k !== "coins") this.state.inventory[k] -= q;
+    this.state.tools[toolKey] = nextIdx; this.audio.fanfare(); this.saveLocal();
+    return { ok: true, msg: `Upgraded ${toolKey} to ${tier.name}!` };
+  }
+
+  awardPrize(coins, skillKey, xp = 24) {
+    const mood = SimsLifestyleEngine.getMoodlet(this.state.motives);
+    const total = Math.round(coins * mood.yieldMult);
+    this.state.coins += total;
+    SimsLifestyleEngine.applyAction(this.state.motives, { fun: 22, social: 10, hunger: -8, energy: -8, hygiene: -6 });
+    this.awardSkill(skillKey, xp);
+    CivEngine.triggerBoost(this.state.civ, "inspiration", "play_sport");
+    this.saveLocal();
+    return total;
+  }
+
+  sleepNextDay() {
+    this.state.day += 1;
+    if ((this.state.day - 1) % 7 === 0) this.state.seasonIdx = (this.state.seasonIdx + 1) % SEASONS.length;
+    this.state.weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: 100, comfort: 40, hunger: -12 });
+
+    const tradeRes = EconomyEngine.tickDailyMarket(this.state.economy, this.state.weather, this.seasonName, this.state.civ);
+    const civRes = CivEngine.advanceDay(this.state.civ, this.state.economy.loyalty);
+    const farmEco = SporeFarmEngine.tickDay(this.state.sporeFarm, this.state.weather);
+    const dailyGold = civRes.yields.gold + tradeRes.routeGold;
+    this.state.coins += dailyGold;
+
+    if (this.state.day % 2 === 0 && !this.state.civ.pendingDecisionId) {
+      const nextDec = ISLAND_DECISIONS.find((d) => !this.state.civ.resolvedDecisions[d.id]);
+      if (nextDec) this.state.civ.pendingDecisionId = nextDec.id;
+    }
+    this.spawnDailyNodes();
+    this.audio.forage();
+    this.saveLocal();
+    return `Day ${this.state.day} (${this.seasonName} · ${this.state.weather})! +${dailyGold} Gold · Farm T${farmEco.tScore}. ${civRes.notes.join(" ")}`;
+  }
+}
+
+const audio = new AudioEngine();
+let activeTab = "island", activeAct = "lunch", studioSubTab = "player", previewWalking = true;
+const toast = (msg) => { const el = document.getElementById("island-toast"); if (el) el.textContent = msg; };
+
+const modalEl = document.getElementById("context-modal"), modalBody = document.getElementById("context-modal-body");
+const closeModal = () => modalEl.classList.remove("open");
+const openModal = (html, bind) => { modalBody.innerHTML = html; modalEl.classList.add("open"); bind?.(modalBody); };
+modalEl.addEventListener("click", (e) => { if (e.target === modalEl) closeModal(); });
+
+const game = new SuncrestGame(audio, () => renderAllUI());
+
+// Popup for greyed-out future modules (Futsal, 8-Ball Pool, Putt Party)
+function showPlannedPopup(featureName) {
+  audio.forage();
+  openModal(`
+    <div style="text-align:center; padding:8px 4px;">
+      <div style="font-size:2.4rem; margin-bottom:6px;">🚧</div>
+      <h2 style="margin:0 0 8px;">Planned for future update</h2>
+      <p style="color:var(--ink-soft); margin:0 0 16px;"><b>${featureName}</b> is currently fenced off for renovations and is <b>planned for a future update</b>.</p>
+      <button id="m-close" class="btn green">Got it</button>
+    </div>
+  `, (m) => { m.querySelector("#m-close").onclick = closeModal; });
+}
+
+// Hidden Aquatic Update Easter Egg (Brass Diving Bell off Harbor Pier)
+function showAquaticEasterEgg() {
+  audio.fanfare();
+  let bonusLine = "";
+  if (!game.state.secrets.aquaticFound) {
+    game.state.secrets.aquaticFound = true;
+    game.state.civ.eraScore += 2;
+    game.state.civ.historicMoments.unshift("🫧 Discovered the Submerged Brass Diving Bell off Harbor Pier (+2 Era Score)");
+    game.saveLocal();
+    bonusLine = `<div class="stat-pill" style="margin-bottom:12px; background:#dcf2e7; border-color:#206a62;">✨ Secret Discovered! +2 Era Score</div>`;
+  }
+  openModal(`
+    <div style="text-align:center;">
+      <div style="font-size:2.6rem;">🤿🫧🐠</div>
+      <h2 style="margin:6px 0;">Sunken Blueprint: Project Deep Tide</h2>
+      ${bonusLine}
+    </div>
+    <div class="card" style="background:#e8f4f8; border-color:#2b7da8; font-size:0.9rem; line-height:1.55;">
+      You pull a salt-crusted brass tube from the bubbling diving bell off the pier. Inside is a waterproof blueprint stamped <b>"HARBOR SURVEY — PHASE II"</b>:<br/><br/>
+      <i>"Reef charts complete. Oxygen tanks, coral reef diving, deep-sea fishing charters, sunken treasure trenches, and aquatic companions are currently in preparation beneath Suncrest's waves..."</i>
+    </div>
+    <p style="font-size:0.82rem; color:var(--ink-soft); text-align:center;">You found the secret teaser for the upcoming <b>Diving, Fishing & Aquatic Update</b>!</p>
+    <div style="text-align:center;"><button id="m-close" class="btn green">Tuck Blueprint Away</button></div>
+  `, (m) => { m.querySelector("#m-close").onclick = closeModal; });
+}
+
+// Mode Launcher Modal (Survival vs Creative)
+function openModeModal() {
+  openModal(`
+    <h2 style="margin-top:0;">🏝 Welcome to Suncrest Isle — Choose Mode</h2>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+      <div class="card">
+        <h3>🌱 Survival (Island Builder)</h3>
+        <p style="font-size:0.84rem;">Start from Day 1 with 150 coins. Gather resources, balance lifestyle motives, grow your Eco-Farm, befriend locals, and advance through Civ Eras.</p>
+        <button id="m-surv" class="btn green" style="width:100%;">Start Survival</button>
+      </div>
+      <div class="card">
+        <h3>✨ Creative (Sandbox Test)</h3>
+        <p style="font-size:0.84rem;">Everything unlocked immediately: 9,999 coins, all Techs, Civics, Districts, Crystal Tools, and zero motive drain to freely customize and test.</p>
+        <button id="m-crea" class="btn gold" style="width:100%;">Start Creative</button>
+      </div>
+    </div>
+  `, (m) => {
+    m.querySelector("#m-surv").onclick = () => { game.switchGameMode("survival"); closeModal(); toast("Survival Mode started!"); };
+    m.querySelector("#m-crea").onclick = () => { game.switchGameMode("creative"); closeModal(); toast("Creative Mode unlocked!"); };
+  });
+}
+document.getElementById("btn-switch-mode").onclick = openModeModal;
+
+// Engines
+const islandEngine = new LivingIslandEngine(document.getElementById("island-canvas"), game, {
+  onOpenTab: (t) => openSmartDestination(t),
+  onTalkLocal: (id, agent) => openLocalModal(id, agent),
+  onOpenPlot: (plotId) => openPlotModal(plotId),
+  onOpenCottage: () => openCottageModal(),
+  onPlannedFeature: (name) => showPlannedPopup(name),
+  onAquaticEasterEgg: () => showAquaticEasterEgg(),
+  onToast: toast,
+});
+
+const lunchEngine = new OvercookedLunchEngine(
+  document.getElementById("lunch-canvas"), audio,
+  ({ earned, served, goalMet }) => {
+    game.state.coins += earned;
+    game.awardSkill("cooking", 18 + served * 6);
+    game.completeTutorial("lunch_rush");
+    CivEngine.triggerBoost(game.state.civ, "inspiration", "lunch_shift");
+    game.saveLocal();
+    toast(`Bistro shift complete! Served ${served} dishes (+🪙${earned})${goalMet ? " — Team Goal Bonus!" : ""}`);
+  },
+  (h) => {
+    document.getElementById("lunch-hud").textContent = h.active
+      ? `⏱ ${Math.ceil(h.timeLeft)}s · Served ${h.served}/${h.teamGoal} · Combo x${h.combo} · 🪙${h.earned} (${h.p2Mode})`
+      : `Seaside Bistro Idle · Last Earned: 🪙${h.earned}`;
+  }
+);
+
+const derby = new UmaDerbyEngine(document.getElementById("derby-canvas"), audio, ({ order, payout }) => {
+  if (payout > 0) toast(`Derby Winner ${order[0].name}! Won +🪙${game.awardPrize(payout, "racing", 28)}!`);
+  else { game.awardSkill("racing", 10); game.saveLocal(); toast(`Derby finished! 1st: ${order[0].name}.`); }
+  renderDerbyUI();
+});
+
+const casino = new CasinoDenController(document.getElementById("casino-mount"), game, audio);
+
+// Smart Navigation (Futsal, Pool, Golf route to Planned popup)
+const PLANNED_MAP = { futsal: "Futsal 5v5", pool: "8-Ball Pool", golf: "Putt Party Golf" };
+const ACT_SET = new Set(["lunch", "derby", "casino"]);
+function openSmartDestination(dest) {
+  if (PLANNED_MAP[dest]) { showPlannedPopup(PLANNED_MAP[dest]); return; }
+  if (ACT_SET.has(dest)) { switchTab("activities"); switchActivity(dest); }
+  else switchTab(dest);
+}
+
+function switchTab(target) {
+  activeTab = target;
+  document.querySelectorAll("#tab-strip .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === activeTab));
+  document.querySelectorAll(".tab-view").forEach((v) => { v.style.display = v.id === `view-${activeTab}` ? "block" : "none"; });
+  if (activeTab === "civ") renderCivTab();
+  if (activeTab === "market") renderMarketTab();
+  if (activeTab === "farm") renderSporeFarmTab();
+  if (activeTab === "creator") renderStudioControls();
+  if (activeTab === "activities") switchActivity(activeAct);
+}
+
+function switchActivity(act) {
+  if (act === "derby") {
+    const chk = game.canPlaySports();
+    if (!chk.ok) { alert(chk.reason); return; }
+  }
+  activeAct = act;
+  document.querySelectorAll("#act-subtabs .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.act === activeAct));
+  document.querySelectorAll(".act-pane").forEach((p) => { p.style.display = p.id === `act-${activeAct}` ? "block" : "none"; });
+  if (activeAct === "derby") renderDerbyUI();
+  if (activeAct === "casino") casino.render();
+}
+
+document.getElementById("tab-strip").addEventListener("click", (e) => { const b = e.target.closest(".tab-btn"); if (b) switchTab(b.dataset.tab); });
+document.getElementById("act-subtabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".tab-btn");
+  if (!b) return;
+  if (b.dataset.planned) { showPlannedPopup(b.dataset.planned); return; }
+  if (b.dataset.act) switchActivity(b.dataset.act);
+});
+
+// Keyboard Controls (Island + Overcooked P1/P2)
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (activeTab === "island") {
+    islandEngine.keys.add(e.code);
+    if (e.code === "KeyE" || e.code === "Space") { e.preventDefault(); islandEngine.triggerNearestInteract(); }
+  } else if (activeTab === "activities" && activeAct === "lunch") {
+    lunchEngine.keys.add(e.code);
+    if (e.code === "KeyE") lunchEngine.interactChef(lunchEngine.chefs[0]);
+    if (e.code === "Enter" && lunchEngine.chefs[1]) lunchEngine.interactChef(lunchEngine.chefs[1]);
+  }
+});
+window.addEventListener("keyup", (e) => {
+  islandEngine.keys.delete(e.code);
+  lunchEngine.keys.delete(e.code);
+});
+
+// Town Council Decision Modal
+document.getElementById("btn-decision-alert").onclick = () => {
+  const dec = ISLAND_DECISIONS.find((d) => d.id === game.state.civ.pendingDecisionId);
+  if (!dec) return;
+  openModal(`
+    <h2>📜 Town Council Dilemma</h2>
+    <p style="color:var(--ink-soft); margin-top:-6px;">Brought by <b>${dec.speaker}</b></p>
+    <p>${dec.prompt}</p>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      ${dec.choices.map((c, i) => `<button class="btn ${i === 0 ? "green" : "gold"}" data-idx="${i}"><b>${c.label}</b><br/><span style="font-size:0.78rem; font-weight:500;">${c.effectText}</span></button>`).join("")}
+    </div>
+  `, (m) => {
+    m.querySelectorAll("button[data-idx]").forEach((b) => {
+      b.onclick = () => {
+        const ch = dec.choices[Number(b.dataset.idx)];
+        ch.apply(game);
+        game.state.civ.resolvedDecisions[dec.id] = true;
+        game.state.civ.pendingDecisionId = null;
+        game.state.civ.historicMoments.unshift(`⚖️ Council Decree: ${dec.title} → ${ch.label}`);
+        audio.fanfare(); game.saveLocal(); closeModal(); toast(`Council Decree enacted: ${ch.label}!`);
+      };
+    });
+  });
+};
+
+// Cottage Lifestyle Modal
+function openCottageModal() {
+  openModal(`
+    <h2>🏡 Your Coastal Cottage</h2>
+    <p>Recharge your lifestyle motives or rest until tomorrow morning.</p>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button id="c-bath" class="btn gold">🛁 Warm Cedar Bath (+100 Hygiene, +30 Comfort)</button>
+      <button id="c-nap" class="btn ghost">🛋️ Reading & Music Lounge (+35 Comfort, +25 Fun)</button>
+      <button id="c-sleep" class="btn green">🌙 Sleep Until Tomorrow (Advance Day, Civ Yields & Market)</button>
+    </div>
+  `, (m) => {
+    m.querySelector("#c-bath").onclick = () => { SimsLifestyleEngine.applyAction(game.state.motives, { hygiene: 100, comfort: 30 }); audio.forage(); game.saveLocal(); closeModal(); toast("Feeling refreshed!"); };
+    m.querySelector("#c-nap").onclick = () => { SimsLifestyleEngine.applyAction(game.state.motives, { comfort: 35, fun: 25, energy: 20 }); audio.forage(); game.saveLocal(); closeModal(); toast("Relaxed and inspired!"); };
+    m.querySelector("#c-sleep").onclick = () => { toast(game.sleepNextDay()); islandEngine.timeOfDay = 7.5; closeModal(); };
+  });
+}
+
+// Spore Eco-Farm UI
+function renderSporeFarmTab() {
+  const farm = game.state.sporeFarm, eco = SporeFarmEngine.evaluateEcosystem(farm);
+  const el = document.getElementById("farm-panel");
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
+        <div><b>🌍 Terrascore: T${eco.tScore}</b> · ${eco.balanced ? "✅ Food Web Balanced" : "⚠️ Need more Flora!"} · Mutation: ${Math.round(eco.mutChance * 100)}%</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn ghost" data-tf="water">💧 Cloud Seeder (Moist ${farm.moisture}%)</button>
+          <button class="btn green" data-tf="compost">🌿 Bio-Compost (Fert ${farm.fertility}%)</button>
+          <button class="btn gold" data-tf="sunlamp">☀️ Sun Stabilizer</button>
+        </div>
+      </div>
+      <div style="font-size:0.8rem; color:var(--ink-soft); margin-top:6px;">Balance Flora (${eco.counts.flora}), Pollinators (${eco.counts.herbivore}), and Guardians (${eco.counts.guardian}) plus Moisture & Fertility to reach T3!</div>
+    </div>
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;">
+      ${farm.slots.map((s) => {
+        const sp = s.species ? ECO_SPECIES[s.species] : null;
+        return `<div class="card" style="text-align:center; background:${sp ? (s.mutated ? "#fef3c7" : "#e8f3ee") : "#fff"};">
+          <div style="font-size:1.8rem;">${sp ? sp.icon : "➕"}</div>
+          <div style="font-weight:700; font-size:0.85rem;">${sp ? sp.name : "Empty Biome Slot"}</div>
+          <div style="font-size:0.76rem; color:var(--ink-soft);">${sp ? (sp.role === "flora" ? `Growth: ${s.growth}% ${s.mutated ? "✨MUTATED" : ""}` : `${sp.role.toUpperCase()} Stabilizer`) : "Select species below"}</div>
+          ${sp && sp.role === "flora" && s.growth >= 100
+            ? `<button class="btn green" style="margin-top:6px; width:100%;" data-harv="${s.id}">Harvest!</button>`
+            : `<select data-plant="${s.id}" style="margin-top:6px; width:100%;"><option value="">${sp ? "Replace Species..." : "Introduce Species..."}</option>${Object.values(ECO_SPECIES).map((x) => `<option value="${x.id}" ${x.tier > eco.tScore + 1 && game.state.mode !== "creative" ? "disabled" : ""}>${x.icon} ${x.name} (${x.role} · 🪙${x.cost})</option>`).join("")}</select>`}
+        </div>`;
+      }).join("")}
+    </div>
+  `;
+  el.querySelectorAll("button[data-tf]").forEach((b) => { b.onclick = () => { SporeFarmEngine.terraform(farm, b.dataset.tf); audio.forage(); game.saveLocal(); renderSporeFarmTab(); }; });
+  el.querySelectorAll("button[data-harv]").forEach((b) => { b.onclick = () => { const r = SporeFarmEngine.harvestSlot(farm, Number(b.dataset.harv), game.state.inventory); audio.fanfare(); game.saveLocal(); toast(r.msg); renderSporeFarmTab(); }; });
+  el.querySelectorAll("select[data-plant]").forEach((sel) => {
+    sel.onchange = () => {
+      const sp = ECO_SPECIES[sel.value]; if (!sp) return;
+      if (game.state.mode !== "creative" && game.state.coins < sp.cost) { alert("Not enough coins!"); return; }
+      if (game.state.mode !== "creative") game.state.coins -= sp.cost;
+      const slot = farm.slots[Number(sel.dataset.plant)];
+      slot.species = sp.id; slot.growth = 25; slot.mutated = false;
+      audio.forage(); game.saveLocal(); renderSporeFarmTab();
+    };
+  });
+}
+
+// Local Dialogue & District Builder Modals
+function openLocalModal(localId, agent) {
+  const l = LOCALS_CATALOG.find((x) => x.id === localId), rel = game.state.economy.locals[localId];
+  game.state.economy.metLocals[localId] = true;
+  if (Object.keys(game.state.economy.metLocals).length >= 3) CivEngine.triggerBoost(game.state.civ, "eureka", "meet_locals");
+  if (!rel.talkedToday) {
+    rel.talkedToday = true; rel.affinity = Math.min(100, rel.affinity + 8);
+    SimsLifestyleEngine.applyAction(game.state.motives, { social: 18, fun: 6 });
+    agent?.remember(`Chatted with ${game.state.custom.player.name}`);
+    audio.petVoice(1.0, true);
+  }
+  game.saveLocal();
+  const hearts = "❤️".repeat(Math.floor(rel.affinity / 20)) + "🤍".repeat(5 - Math.floor(rel.affinity / 20));
+  const giftable = Object.entries(game.state.inventory).filter(([, q]) => q > 0);
+  openModal(`
+    <div style="display:flex; justify-content:space-between; align-items:center;"><h2 style="margin:0;">${l.name} (${l.role})</h2><button class="icon-btn secondary" id="m-close">✕</button></div>
+    <div style="margin:6px 0;">Bond: ${hearts} (${rel.affinity}/100) · Activity: <i>${agent?.goal?.label || l.role}</i></div>
+    <div class="card" style="background:#fff; margin-bottom:10px;">${EconomyEngine.getLocalDialogue(localId, game.state)}</div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+      ${!rel.giftedToday && giftable.length ? giftable.slice(0, 5).map(([k, q]) => `<button class="btn ghost" data-gift="${k}">🎁 Gift ${k} (${q})</button>`).join("") : `<span class="stat-pill">Gifted today!</span>`}
+    </div>
+  `, (m) => {
+    m.querySelector("#m-close").onclick = closeModal;
+    m.querySelectorAll("button[data-gift]").forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.gift; game.state.inventory[k] -= 1; rel.giftedToday = true;
+        rel.affinity = Math.min(100, rel.affinity + (k === l.favGift ? 24 : 12));
+        agent?.remember(`Loved the ${k} gift!`);
+        if (++game.state.economy.giftsGivenCount >= 2) CivEngine.triggerBoost(game.state.civ, "inspiration", "gift_local");
+        audio.fanfare(); game.saveLocal(); openLocalModal(localId, agent);
+      };
+    });
+  });
+}
+
+function openPlotModal(plotId) {
+  const plot = DISTRICT_PLOTS.find((p) => p.id === plotId), existing = game.state.civ.plots[plotId];
+  if (existing) {
+    const d = DISTRICTS[existing], adj = CivEngine.calcPlotAdjacency(plotId, existing, game.state.civ.plots);
+    openModal(`<h2>${d.icon} ${d.name}</h2><p>${d.desc}</p><div class="card">Adjacency Bonus: <b>+${adj}/day</b></div><button class="btn ghost" style="margin-top:8px;" id="m-close">Close</button>`, (m) => { m.querySelector("#m-close").onclick = closeModal; });
+    return;
+  }
+  const cards = Object.values(DISTRICTS).map((d) => {
+    const ok = game.state.mode === "creative" || ((!d.reqTech || game.state.civ.unlockedTechs[d.reqTech]) && (!d.reqCivic || game.state.civ.unlockedCivics[d.reqCivic]) && (!d.coastOnly || plot.features.includes("coast")) && game.state.coins >= d.cost.coins);
+    const adj = CivEngine.calcPlotAdjacency(plotId, d.id, game.state.civ.plots);
+    return `<div class="card" style="border-left:5px solid ${d.color};"><b>${d.icon} ${d.name}</b> <span class="stat-pill" style="float:right;">+${adj} Adj</span><div style="font-size:0.78rem; margin:4px 0;">${d.desc}</div><button class="btn ${ok ? "green" : "ghost"}" data-build="${d.id}" ${ok ? "" : "disabled"}>Build (🪙${d.cost.coins})</button></div>`;
+  }).join("");
+  openModal(`<div style="display:flex; justify-content:space-between;"><h2>🏗️ ${plot.label}</h2><button class="icon-btn secondary" id="m-close">✕</button></div><div style="display:flex; flex-direction:column; gap:8px;">${cards}</div>`, (m) => {
+    m.querySelector("#m-close").onclick = closeModal;
+    m.querySelectorAll("button[data-build]").forEach((b) => {
+      b.onclick = () => {
+        const d = DISTRICTS[b.dataset.build];
+        if (game.state.mode !== "creative") game.state.coins -= d.cost.coins;
+        game.state.civ.plots[plotId] = d.id; game.state.civ.eraScore += 3;
+        audio.fanfare(); game.saveLocal(); closeModal(); toast(`Constructed ${d.name}!`);
+      };
+    });
+  });
+}
+
+function renderCivTab() {
+  const civ = game.state.civ, y = CivEngine.computeDailyYields(civ, game.state.economy.loyalty);
+  document.getElementById("civ-advisor").textContent = CivEngine.computeAdvisorTip(civ, game.state);
+  document.getElementById("civ-summary").innerHTML = `<div class="card"><b>${ERAS[civ.era].name}</b> (${civ.ageType}) · Era Score ${civ.eraScore}/${ERAS[civ.era].goldenThreshold}</div><div class="card">🔬${y.science} Sci · 🎭${y.culture} Cul · ⚒️${y.production} Prod · 🪙${y.gold} Gold</div>`;
+  document.getElementById("civ-techs").innerHTML = TECHS.map((t) => `<div class="card" style="background:${civ.unlockedTechs[t.id] ? "#dcf2e7" : "#fff"};"><b>${t.name}</b> ${civ.unlockedTechs[t.id] ? "✓" : `(${civ.techProgress[t.id] || 0}/${t.cost})`} <div style="font-size:0.75rem;">${t.unlocks}</div>${!civ.unlockedTechs[t.id] ? `<button class="btn ghost" style="margin-top:4px; padding:3px 7px;" data-tech="${t.id}">${civ.activeTech === t.id ? "Researching" : "Select"}</button>` : ""}</div>`).join("");
+  document.querySelectorAll("button[data-tech]").forEach((b) => { b.onclick = () => { civ.activeTech = b.dataset.tech; game.saveLocal(); renderCivTab(); }; });
+  document.getElementById("civ-civics").innerHTML = CIVICS.map((c) => `<div class="card" style="background:${civ.unlockedCivics[c.id] ? "#dcf2e7" : "#fff"};"><b>${c.name}</b> ${civ.unlockedCivics[c.id] ? "✓" : `(${civ.civicProgress[c.id] || 0}/${c.cost})`} <div style="font-size:0.75rem;">${c.unlocks}</div>${!civ.unlockedCivics[c.id] ? `<button class="btn ghost" style="margin-top:4px; padding:3px 7px;" data-civic="${c.id}">${civ.activeCivic === c.id ? "Studying" : "Select"}</button>` : ""}</div>`).join("");
+  document.querySelectorAll("button[data-civic]").forEach((b) => { b.onclick = () => { civ.activeCivic = b.dataset.civic; game.saveLocal(); renderCivTab(); }; });
+  const curGov = GOVERNMENTS[civ.government], maxSlots = curGov.slots.econ + curGov.slots.diplo + curGov.slots.wild;
+  document.getElementById("civ-gov").innerHTML = Object.values(GOVERNMENTS).map((g) => `<button class="btn ${civ.government === g.id ? "green" : "ghost"}" data-gov="${g.id}" ${!g.reqCivic || civ.unlockedCivics[g.reqCivic] ? "" : "disabled"}>${g.name}</button>`).join(" ");
+  document.querySelectorAll("button[data-gov]").forEach((b) => { b.onclick = () => { civ.government = b.dataset.gov; game.saveLocal(); renderCivTab(); }; });
+  document.getElementById("civ-policies").innerHTML = POLICY_CARDS.map((p) => `<button class="card" data-pol="${p.id}" style="text-align:left; cursor:pointer; background:${civ.slottedPolicies.includes(p.id) ? "#dcf2e7" : "#fff"};" ${(!p.reqCivic || civ.unlockedCivics[p.reqCivic]) ? "" : "disabled"}><b>${p.name}</b><div style="font-size:0.75rem;">${p.desc}</div></button>`).join("");
+  document.querySelectorAll("button[data-pol]").forEach((b) => { b.onclick = () => { const id = b.dataset.pol; if (civ.slottedPolicies.includes(id)) civ.slottedPolicies = civ.slottedPolicies.filter((x) => x !== id); else if (civ.slottedPolicies.length < maxSlots) civ.slottedPolicies.push(id); game.saveLocal(); renderCivTab(); }; });
+  document.getElementById("civ-moments").innerHTML = civ.historicMoments.slice(0, 8).map((m) => `<div>• ${m}</div>`).join("");
+}
+
+function renderMarketTab() {
+  const econ = game.state.economy, civ = game.state.civ;
+  const sl = document.getElementById("tax-slider"); sl.value = civ.taxRate; document.getElementById("tax-val").textContent = `${civ.taxRate}%`;
+  sl.oninput = () => { civ.taxRate = Number(sl.value); document.getElementById("tax-val").textContent = `${civ.taxRate}%`; game.saveLocal(); };
+  document.getElementById("market-list").innerHTML = Object.entries(COMMODITIES).map(([k, c]) => {
+    const qty = game.state.inventory[k] || 0, sell = EconomyEngine.getSellPrice(econ, civ, k), buy = EconomyEngine.getBuyPrice(econ, k);
+    return `<div style="display:flex; justify-content:space-between; padding:5px; background:#fff; border-radius:8px; border:1px solid var(--border); font-size:0.82rem;"><span><b>${c.icon} ${c.name}</b> (${qty})</span><span><button class="btn green" style="padding:3px 7px;" data-sell="${k}" ${qty <= 0 ? "disabled" : ""}>Sell ${sell}</button> <button class="btn ghost" style="padding:3px 7px;" data-buy="${k}" ${game.state.coins < buy ? "disabled" : ""}>Buy ${buy}</button></span></div>`;
+  }).join("");
+  document.querySelectorAll("button[data-sell]").forEach((b) => { b.onclick = () => { const k = b.dataset.sell; game.state.inventory[k]--; game.state.coins += EconomyEngine.getSellPrice(econ, civ, k); audio.forage(); game.saveLocal(); renderMarketTab(); }; });
+  document.querySelectorAll("button[data-buy]").forEach((b) => { b.onclick = () => { const k = b.dataset.buy, p = EconomyEngine.getBuyPrice(econ, k); if (game.state.coins >= p) { game.state.coins -= p; game.state.inventory[k] = (game.state.inventory[k] || 0) + 1; audio.forage(); game.saveLocal(); renderMarketTab(); } }; });
+  document.getElementById("trade-routes").innerHTML = TRADE_DESTINATIONS.map((d) => `<div style="display:flex; justify-content:space-between; padding:6px; background:#fff; border-radius:8px; border:1px solid var(--border); font-size:0.8rem;"><span><b>⛵ ${d.name}</b> (+${d.gold}g)</span><button class="btn gold" style="padding:3px 8px;" data-route="${d.id}" ${!d.reqTech || civ.unlockedTechs[d.reqTech] ? "" : "disabled"}>${econ.activeRoutes.includes(d.id) ? "Active" : "Open"}</button></div>`).join("");
+  document.querySelectorAll("button[data-route]").forEach((b) => { b.onclick = () => { const id = b.dataset.route; econ.activeRoutes = econ.activeRoutes.includes(id) ? econ.activeRoutes.filter((x) => x !== id) : [...econ.activeRoutes, id]; game.saveLocal(); renderMarketTab(); }; });
+  document.getElementById("locals-list").innerHTML = LOCALS_CATALOG.map((l) => `<div style="display:flex; justify-content:space-between; padding:6px; background:#fff; border-radius:8px; border:1px solid var(--border); font-size:0.82rem;"><span><b>${l.name}</b> (${econ.locals[l.id].affinity}/100)</span><button class="btn ghost" style="padding:3px 8px;" data-talk="${l.id}">Chat</button></div>`).join("");
+  document.querySelectorAll("button[data-talk]").forEach((b) => { b.onclick = () => openLocalModal(b.dataset.talk, islandEngine.npcs.find((n) => n.id === b.dataset.talk)); });
+}
+
+// FULL CUSTOMIZATION CATALOGUE & RIGGING STUDIO
+const drawPad = new SpriteDrawController(document.getElementById("draw-pad"), (dataUrl) => {
+  const key = game.state.customRig.mode === "full" ? "full" : document.getElementById("rig-part").value;
+  game.state.customRig.parts[key] = dataUrl;
+  game.saveLocal();
+});
+document.getElementById("rig-mode").onchange = (e) => { game.state.customRig.mode = e.target.value; game.saveLocal(); drawPad.loadDataUrl(game.state.customRig.parts[e.target.value === "full" ? "full" : document.getElementById("rig-part").value]); };
+document.getElementById("rig-part").onchange = (e) => drawPad.loadDataUrl(game.state.customRig.parts[e.target.value]);
+document.getElementById("rig-color").oninput = (e) => { drawPad.color = e.target.value; drawPad.eraser = false; };
+document.getElementById("rig-size").oninput = (e) => { drawPad.size = Number(e.target.value); };
+document.getElementById("rig-mirror").onclick = (e) => { drawPad.mirror = !drawPad.mirror; e.target.textContent = `Mirror: ${drawPad.mirror ? "ON" : "OFF"}`; };
+document.getElementById("rig-clear").onclick = () => drawPad.clear();
+document.getElementById("rig-toggle-use").onclick = (e) => {
+  game.state.customRig.enabled = !game.state.customRig.enabled;
+  e.target.textContent = `Use Drawn Rig on Island: ${game.state.customRig.enabled ? "ON" : "OFF"}`;
+  game.saveLocal();
+};
+
+document.getElementById("btn-preview-pose").onclick = (e) => {
+  previewWalking = !previewWalking;
+  e.target.textContent = `Pose: ${previewWalking ? "Walk" : "Idle"}`;
+};
+
+document.getElementById("studio-subtabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".tab-btn"); if (!b) return;
+  studioSubTab = b.dataset.sub;
+  document.querySelectorAll("#studio-subtabs .tab-btn").forEach((x) => x.classList.toggle("active", x.dataset.sub === studioSubTab));
+  document.getElementById("studio-standard").style.display = studioSubTab === "rig" ? "none" : "grid";
+  document.getElementById("studio-rig").style.display = studioSubTab === "rig" ? "block" : "none";
+  if (studioSubTab !== "rig") renderStudioControls();
+});
+
+function renderCatalogueSection(container, title, fields, target) {
+  const sec = document.createElement("div");
+  sec.className = "catalogue-section";
+  sec.innerHTML = `<div class="catalogue-section-title">${title}</div>`;
+  const grid = document.createElement("div");
+  grid.className = "controls-grid";
+  grid.style.marginTop = "0";
+
+  for (const f of fields) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div style="font-weight:700; font-size:0.78rem; margin-bottom:4px;">${f.label}</div>`;
+    if (f.swatches) {
+      const row = document.createElement("div"); row.className = "swatch-row";
+      for (const hex of f.swatches) {
+        const sw = document.createElement("button");
+        sw.type = "button";
+        sw.className = `swatch-btn ${target[f.key] === hex ? "active" : ""}`;
+        sw.style.background = hex;
+        sw.onclick = () => { target[f.key] = hex; game.saveLocal(); renderStudioControls(); };
+        row.appendChild(sw);
+      }
+      wrap.appendChild(row);
+    } else if (f.options) {
+      const sel = document.createElement("select"); sel.style.width = "100%";
+      for (const [v, t] of f.options) {
+        const o = document.createElement("option"); o.value = v; o.textContent = t;
+        if (target[f.key] === v) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.onchange = () => { target[f.key] = sel.value; game.saveLocal(); };
+      wrap.appendChild(sel);
+    } else {
+      const inp = document.createElement("input");
+      inp.type = f.type; inp.value = target[f.key];
+      if (f.type === "range") { inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.style.width = "100%"; }
+      if (f.type === "text") inp.style.width = "100%";
+      inp.oninput = () => { target[f.key] = f.type === "range" ? Number(inp.value) : inp.value; game.saveLocal(); };
+      wrap.appendChild(inp);
+    }
+    grid.appendChild(wrap);
+  }
+  sec.appendChild(grid);
+  container.appendChild(sec);
+}
+
+function renderStudioControls() {
+  if (studioSubTab === "rig") return;
+  const box = document.getElementById("creator-controls");
+  box.innerHTML = "";
+  const target = game.state.custom[studioSubTab];
+
+  if (studioSubTab === "player") {
+    const pStrip = document.createElement("div"); pStrip.className = "preset-strip";
+    for (const pr of STYLE_PRESETS.player) {
+      const b = document.createElement("button"); b.className = "btn ghost"; b.style.padding = "5px 10px"; b.textContent = `✨ ${pr.label}`;
+      b.onclick = () => { Object.assign(target, pr.cfg); game.saveLocal(); renderStudioControls(); };
+      pStrip.appendChild(b);
+    }
+    box.appendChild(pStrip);
+    const po = CUSTOM_OPTIONS.player;
+    renderCatalogueSection(box, "Identity & Face", [
+      { key: "name", label: "Islander Name", type: "text" },
+      { key: "skinTone", label: "Skin Tone", swatches: po.skinTones },
+      { key: "eyeStyle", label: "Eye Style", options: po.eyeStyles },
+      { key: "eyeColor", label: "Eye Color", swatches: po.eyeColors },
+      { key: "expression", label: "Expression", options: po.expressions },
+      { key: "faceDetail", label: "Face Detail", options: po.faceDetails },
+    ], target);
+    renderCatalogueSection(box, "Hair & Headwear", [
+      { key: "hairStyle", label: "Hairstyle", options: po.hairStyles },
+      { key: "hairColor", label: "Hair Color", swatches: po.hairColors },
+      { key: "hat", label: "Headwear", options: po.hats },
+      { key: "eyewear", label: "Eyewear", options: po.eyewear },
+    ], target);
+    renderCatalogueSection(box, "Wardrobe, Footwear & Gear", [
+      { key: "outfit", label: "Top / Outerwear", options: po.outfits },
+      { key: "outfitPrimary", label: "Primary Color", swatches: po.wardrobeSwatches },
+      { key: "outfitAccent", label: "Accent Color", swatches: po.wardrobeSwatches },
+      { key: "bottoms", label: "Bottoms", options: po.bottoms },
+      { key: "bottomsColor", label: "Bottoms Color", swatches: po.wardrobeSwatches },
+      { key: "footwear", label: "Footwear", options: po.footwear },
+      { key: "backpack", label: "Back Gear", options: po.backpacks },
+    ], target);
+  } else if (studioSubTab === "pet") {
+    const pe = CUSTOM_OPTIONS.pet;
+    renderCatalogueSection(box, "Companion Body & Colors", [
+      { key: "name", label: "Companion Name", type: "text" },
+      { key: "bodyShape", label: "Body Shape", options: pe.bodyShapes },
+      { key: "primaryColor", label: "Primary Color", type: "color" },
+      { key: "accentColor", label: "Accent Color", type: "color" },
+      { key: "widthScale", label: "Width", type: "range", min: 0.8, max: 1.25, step: 0.05 },
+      { key: "heightScale", label: "Height", type: "range", min: 0.8, max: 1.25, step: 0.05 },
+      { key: "voicePitch", label: "Voice Pitch", type: "range", min: 0.6, max: 1.8, step: 0.05 },
+    ], target);
+    renderCatalogueSection(box, "Features & Accessories", [
+      { key: "ears", label: "Ears / Topper", options: pe.ears },
+      { key: "eyes", label: "Eyes", options: pe.eyes },
+      { key: "mouth", label: "Mouth", options: pe.mouths },
+      { key: "markings", label: "Markings", options: pe.markings },
+      { key: "tail", label: "Tail / Back", options: pe.tails },
+      { key: "hat", label: "Companion Hat", options: pe.hats },
+      { key: "neckwear", label: "Neckwear", options: pe.neckwear },
+    ], target);
+  } else {
+    const io = CUSTOM_OPTIONS.island;
+    renderCatalogueSection(box, "Island & Cottage Architecture", [
+      { key: "name", label: "Island Name", type: "text" },
+      { key: "flagPrimary", label: "Flag Primary", type: "color" },
+      { key: "flagAccent", label: "Flag Accent", type: "color" },
+      { key: "roofStyle", label: "Cottage Roof", options: io.roofStyles },
+      { key: "roofColor", label: "Roof Color", type: "color" },
+      { key: "wallColor", label: "Cottage Wall", type: "color" },
+      { key: "pathStyle", label: "Pathway Style", options: io.pathStyles },
+    ], target);
+  }
+}
+
+document.getElementById("btn-randomize").onclick = () => {
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const pVal = (a) => pick(a)[0];
+  if (studioSubTab === "player") {
+    const po = CUSTOM_OPTIONS.player;
+    Object.assign(game.state.custom.player, {
+      skinTone: pick(po.skinTones), hairStyle: pVal(po.hairStyles), hairColor: pick(po.hairColors),
+      eyeStyle: pVal(po.eyeStyles), eyeColor: pick(po.eyeColors), expression: pVal(po.expressions),
+      faceDetail: pVal(po.faceDetails), outfit: pVal(po.outfits), outfitPrimary: pick(po.wardrobeSwatches),
+      outfitAccent: pick(po.wardrobeSwatches), bottoms: pVal(po.bottoms), bottomsColor: pick(po.wardrobeSwatches),
+      footwear: pVal(po.footwear), hat: pVal(po.hats), eyewear: pVal(po.eyewear), backpack: pVal(po.backpacks),
+    });
+  } else if (studioSubTab === "pet") {
+    const pe = CUSTOM_OPTIONS.pet;
+    Object.assign(game.state.custom.pet, {
+      primaryColor: pick(["#f4a3b8", "#9bd8f4", "#b8e6b0", "#f8d48b", "#cdb4db"]),
+      accentColor: pick(["#f5d782", "#ffadad", "#a0c4ff", "#caffbf"]),
+      bodyShape: pVal(pe.bodyShapes), ears: pVal(pe.ears), eyes: pVal(pe.eyes),
+      mouth: pVal(pe.mouths), markings: pVal(pe.markings), tail: pVal(pe.tails),
+      hat: pVal(pe.hats), neckwear: pVal(pe.neckwear),
+    });
+    audio.petVoice(game.state.custom.pet.voicePitch, true);
+  } else {
+    const io = CUSTOM_OPTIONS.island;
+    Object.assign(game.state.custom.island, {
+      flagPrimary: pick(CUSTOM_OPTIONS.player.wardrobeSwatches), flagAccent: pick(["#e5a93b", "#f8fafc", "#d65a47"]),
+      roofStyle: pVal(io.roofStyles), roofColor: pick(["#b84a39", "#206a62", "#23354f", "#6b5578"]),
+      pathStyle: pVal(io.pathStyles),
+    });
+  }
+  game.saveLocal(); renderStudioControls();
+};
+
+// Button Bindings
+document.getElementById("btn-interact").onclick = () => islandEngine.triggerNearestInteract();
+document.getElementById("btn-pet-quick").onclick = () => islandEngine.petCompanion();
+document.getElementById("btn-sleep").onclick = () => { toast(game.sleepNextDay()); islandEngine.timeOfDay = 7.5; };
+document.getElementById("btn-mute").onclick = (e) => { e.target.textContent = audio.toggleMute() ? "🔇" : "🔊"; };
+document.getElementById("btn-help").onclick = () => openModal(`
+  <h2>❓ Suncrest Isle Quick Guide</h2>
+  <p><b>Island:</b> Move with WASD / Arrows or Tap anywhere. Click your companion to pet, or press E near locals, plots, trees, and buildings.</p>
+  <p><b>Bistro Shift:</b> Simplified Overcooked kitchen — tap stations or move with WASD + E, and drop in an AI helper or P2 anytime.</p>
+  <p><b>Customization Catalogue:</b> Style your Islander, Companion, Cottage, or draw your own bone-rigged sprite!</p>
+  <p><b>Rumor from Marcus:</b> Check the bubbling spot off the very end of the Harbor Pier...</p>
+  <button id="m-close" class="btn green">Got it!</button>
+`, (m) => { m.querySelector("#m-close").onclick = closeModal; });
+document.getElementById("drawer-handle").onclick = () => document.getElementById("sidebar-drawer").classList.toggle("open");
+
+document.getElementById("btn-start-lunch").onclick = () => lunchEngine.resetShift(true);
+document.getElementById("btn-lunch-solo").onclick = () => lunchEngine.setTeamMode("off");
+document.getElementById("btn-lunch-ai").onclick = () => lunchEngine.setTeamMode("ai");
+document.getElementById("btn-lunch-p2").onclick = () => lunchEngine.setTeamMode("local_p2");
+
+function renderDerbyUI() {
+  const panel = document.getElementById("derby-bet-panel");
+  const opts = derby.runners.map((r) => `<option value="${r.id}">#${r.gate} ${r.name} (${r.winOdds}x)</option>`).join("");
+  panel.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;"><span class="stat-pill">Turf: ${derby.going.name}</span><select id="bet-type"><option value="win">Win</option><option value="place">Place</option><option value="exacta">Exacta</option></select><select id="bet-p1">${opts}</select><select id="bet-p2" style="display:none;">${opts}</select><input id="bet-stake" type="number" value="30" style="width:76px;" /><button id="btn-run-derby" class="btn green">${derby.phase === "finished" ? "Next Race" : "🏁 Bet & Start"}</button></div>`;
+  const bt = document.getElementById("bet-type"); bt.onchange = () => { document.getElementById("bet-p2").style.display = bt.value === "exacta" ? "inline-block" : "none"; };
+  document.getElementById("btn-run-derby").onclick = () => {
+    if (derby.phase === "finished") { derby.resetCard(); renderDerbyUI(); return; }
+    if (derby.phase === "racing") return;
+    const stake = Math.max(10, Number(document.getElementById("bet-stake").value) || 10);
+    if (game.state.coins < stake) { alert("Not enough coins!"); return; }
+    game.state.coins -= stake; game.saveLocal();
+    derby.startRace({ type: bt.value, pick1: document.getElementById("bet-p1").value, pick2: document.getElementById("bet-p2").value, stake });
+  };
+  document.getElementById("derby-roster").innerHTML = derby.runners.map((r) => `<div class="card" style="border-left:5px solid ${r.color};"><b>#${r.gate} ${r.name}</b> ${r.mood.badge} <span style="float:right; font-weight:800;">${r.winOdds}x</span><div style="font-size:0.76rem; color:var(--ink-soft);">${r.style} · ${r.skill.name}</div><div style="font-size:0.74rem;">SPD ${r.speed} · STA ${r.stamina} · PWR ${r.power} · GUT ${r.guts} · WIT ${r.wit}</div></div>`).join("");
+}
+
+document.getElementById("btn-export-save").onclick = () => {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(game.state, null, 2)], { type: "application/json" })); a.download = `suncrest-${game.state.mode}-day${game.state.day}.json`; a.click();
+};
+document.getElementById("input-import-save").onchange = async (e) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try { game.state = { ...createInitialState(), ...JSON.parse(await f.text()) }; game.saveLocal(); toast("Save imported!"); } catch { alert("Invalid save JSON"); }
+};
+
+function renderAllUI() {
+  const st = game.state, mood = SimsLifestyleEngine.getMoodlet(st.motives);
+  const y = CivEngine.computeDailyYields(st.civ, st.economy.loyalty);
+
+  document.getElementById("hud-island-name").textContent = st.custom.island.name;
+  document.getElementById("hud-mode").textContent = st.mode === "creative" ? "✨ Creative" : "🌱 Survival";
+  document.getElementById("hud-day").textContent = `Day ${st.day} · ${game.seasonName}`;
+  document.getElementById("hud-coins").textContent = `🪙 ${st.coins}`;
+  document.getElementById("hud-yields").textContent = `🔬${y.science} · 🎭${y.culture} · ❤️${st.economy.loyalty}%`;
+  const mEl = document.getElementById("hud-mood"); mEl.textContent = mood.label; mEl.style.color = mood.color;
+  document.getElementById("btn-decision-alert").style.display = st.civ.pendingDecisionId ? "inline-block" : "none";
+  document.getElementById("btn-pet-quick").textContent = `♥ Pet ${st.custom.pet.name}`;
+
+  const tutBar = document.getElementById("tutorial-bar"), cur = TutorialManager.currentStep(st.tutorial);
+  if (!cur) tutBar.style.display = "none";
+  else {
+    tutBar.style.display = "flex";
+    tutBar.innerHTML = `<div><b>🌱 Starter Guide:</b> ${cur.hint} (+🪙${cur.reward})</div><div class="tutorial-steps">${TutorialManager.STEPS.map((s) => `<span class="tut-chip ${st.tutorial[s.id] ? "done" : cur.id === s.id ? "active" : ""}">${s.label}</span>`).join("")}</div>`;
+  }
+
+  const labels = { hunger: "🥪 Hunger", energy: "⚡ Energy", fun: "🎮 Fun", social: "💬 Social", hygiene: "🛁 Hygiene", comfort: "🛋️ Comfort" };
+  document.getElementById("side-motives").innerHTML = Object.entries(labels).map(([k, lbl]) => {
+    const val = Math.round(st.motives[k] ?? 75);
+    return `<div><div style="display:flex; justify-content:space-between;"><span>${lbl}</span><b>${val}%</b></div><div class="bar-track"><div class="bar-fill ${val < 25 ? "danger" : ""}" style="width:${val}%;"></div></div></div>`;
+  }).join("");
+
+  const careBox = document.getElementById("side-care-btns"); careBox.innerHTML = "";
+  for (const [key, food] of Object.entries(FOODS)) {
+    const qty = st.inventory[key] || 0;
+    const b = document.createElement("button"); b.className = "btn gold"; b.disabled = qty <= 0; b.textContent = `Eat ${food.name.split(" ")[0]} (${qty})`;
+    b.onclick = () => toast(game.feedPet(key).msg); careBox.appendChild(b);
+  }
+
+  const invStr = Object.entries(st.inventory).filter(([, v]) => v > 0).map(([k, v]) => `<b>${k}</b>:${v}`).join(" · ");
+  document.getElementById("side-inv").innerHTML = invStr || "Empty";
+  const upBox = document.getElementById("side-upgrades"); upBox.innerHTML = "";
+  for (const toolKey of ["axe", "pickaxe"]) {
+    const next = TOOL_TIERS[st.tools[toolKey] + 1];
+    const btn = document.createElement("button"); btn.className = "btn ghost"; btn.disabled = !next;
+    btn.textContent = next ? `Upgrade ${toolKey} → ${next.name}` : `${toolKey} MAX`;
+    btn.onclick = () => toast(game.upgradeTool(toolKey).msg); upBox.appendChild(btn);
+  }
+}
+
+// Unified 60 FPS Loop
+let last = performance.now();
+const creatorCtx = document.getElementById("creator-canvas").getContext("2d");
+const rigPrevCtx = document.getElementById("rig-preview").getContext("2d");
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  if (activeTab === "island") { islandEngine.step(dt); islandEngine.render(); }
+  else if (activeTab === "activities") {
+    if (activeAct === "lunch") { lunchEngine.step(dt); lunchEngine.render(); }
+    else if (activeAct === "derby") { derby.step(dt); derby.render(); }
+  } else if (activeTab === "creator") {
+    if (studioSubTab === "rig") {
+      rigPrevCtx.clearRect(0, 0, 240, 240);
+      SkeletonRigRenderer.draw(rigPrevCtx, 120, 145, game.state.customRig, { clip: document.getElementById("rig-clip").value, t: now / 1000, facing: 1, scale: 2.3, showBones: true });
+    } else {
+      creatorCtx.clearRect(0, 0, 240, 250);
+      if (studioSubTab === "player") {
+        PlayerAvatarRenderer.draw(creatorCtx, 120, 152, game.state.custom.player, { moving: previewWalking, facing: 1, t: now / 1000, scale: 2.55 });
+      } else if (studioSubTab === "pet") {
+        PetRendererV2.draw(creatorCtx, 120, 132, game.state.custom.pet, { state: "idle", t: now / 1000, hunger: 100, scale: 1.08 });
+      } else {
+        const isl = game.state.custom.island;
+        creatorCtx.fillStyle = "#6aa871"; creatorCtx.fillRect(0, 0, 240, 250);
+        creatorCtx.fillStyle = isl.wallColor || "#f6efe2"; creatorCtx.strokeStyle = "#1e292b"; creatorCtx.lineWidth = 3;
+        creatorCtx.beginPath(); creatorCtx.roundRect(62, 114, 116, 76, 10); creatorCtx.fill(); creatorCtx.stroke();
+        creatorCtx.fillStyle = isl.roofColor;
+        creatorCtx.beginPath(); creatorCtx.moveTo(50, 120); creatorCtx.lineTo(120, isl.roofStyle === "cottage" ? 56 : 74); creatorCtx.lineTo(190, 120); creatorCtx.closePath(); creatorCtx.fill(); creatorCtx.stroke();
+        creatorCtx.fillStyle = isl.flagPrimary; creatorCtx.fillRect(166, 56, 44, 26);
+        creatorCtx.fillStyle = isl.flagAccent; creatorCtx.fillRect(166, 66, 44, 6);
+        creatorCtx.fillStyle = "#1e292b"; creatorCtx.font = "bold 14px Georgia, serif"; creatorCtx.textAlign = "center";
+        creatorCtx.fillText(isl.name, 120, 218);
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+renderAllUI();
+renderStudioControls();
+if (!game.state.modeChosen) openModeModal();
+requestAnimationFrame(loop);
