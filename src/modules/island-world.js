@@ -12,6 +12,8 @@ export const LANDMARKS = [
   { id: "market",    label: "Harbor Exchange (Economy)",           x: 1325, y: 1130, w: 134, h: 82,  action: "market",  icon: "⚖️" },
   { id: "pier",      label: "Harbor Pier (Go Fishing)",            x: 1210, y: 1355, w: 110, h: 65,  action: "fish",    icon: "🎣" },
   { id: "workshop",  label: "Timber Workshop (Craft Gear & Decor)",x: 1475, y: 525,  w: 126, h: 82,  action: "workshop",icon: "🔨" },
+  { id: "bulletin",  label: "Town Bulletin & Postmaster Board",    x: 1110, y: 645,  w: 84,  h: 58,  action: "bulletin",icon: "📋" },
+  { id: "lighthouse",label: "Suncrest Lighthouse (Night Shift)",   x: 1615, y: 1285, w: 96,  h: 112, action: "lighthouse",icon: "🗼" },
   { id: "futsal",    label: "Futsal Pitch (Planned Update)",       x: 1850, y: 945,  w: 165, h: 108, action: "futsal",  icon: "⚽", planned: true },
   { id: "pool",      label: "Billiards Lounge (Planned Update)",   x: 1630, y: 970,  w: 120, h: 84,  action: "pool",    icon: "🎱", planned: true },
   { id: "golf",      label: "Putt Party Greens (Planned Update)",  x: 1820, y: 1210, w: 155, h: 96,  action: "golf",    icon: "⛳", planned: true },
@@ -45,6 +47,7 @@ export class LivingIslandEngine {
     this.hitStop = 0;
     this.lootOrbs = [];
     this.fishing = { active: false, pos: 0.1, dir: 1, speed: 1.15, zoneStart: 0.36, zoneW: 0.28, target: null };
+    this.lighthouseGame = { active: false, round: 0, guided: 0, pos: 0.1, dir: 1, speed: 1.25, zoneStart: 0.35, zoneW: 0.24, isNight: false };
 
     // Pre-scattered decorative wildflowers for Coastal Storybook charm
     this.flowers = Array.from({ length: 48 }, (_, i) => ({
@@ -58,6 +61,7 @@ export class LivingIslandEngine {
 
   bindInput() {
     this.canvas.addEventListener("pointerdown", (e) => {
+      if (this.lighthouseGame.active) { this.pulseLighthouse(); return; }
       if (this.fishing.active) { this.reelFishing(); return; }
       const r = this.canvas.getBoundingClientRect();
       const wx = ((e.clientX - r.left) / r.width) * this.canvas.width + this.cam.x;
@@ -85,6 +89,7 @@ export class LivingIslandEngine {
   }
 
   triggerNearestInteract() {
+    if (this.lighthouseGame.active) { this.pulseLighthouse(); return; }
     if (this.fishing.active) { this.reelFishing(); return; }
     if (this.nearestTarget) this.interactWith(this.nearestTarget);
   }
@@ -102,6 +107,9 @@ export class LivingIslandEngine {
     }
     for (const spot of (this.game.state.digSpots || [])) {
       if (!spot.found) list.push({ kind: "dig", id: spot.id, label: `Dig Sparkle Spot (Pip ${this.game.state.pipRole === "forager" ? "🐾!" : "?"})`, x: spot.x, y: spot.y, ref: spot });
+    }
+    for (const sv of (this.game.state.lighthouse?.salvageSpots || [])) {
+      if (!sv.found) list.push({ kind: "salvage", id: sv.id, label: `Open ${sv.label} 📦`, x: sv.x, y: sv.y, ref: sv });
     }
     if (this.isLowTide()) {
       for (const tp of (this.game.state.tidePools || [])) {
@@ -127,8 +135,20 @@ export class LivingIslandEngine {
       const act = target.ref.action;
       if (act === "cottage") this.cb.onOpenCottage?.();
       else if (act === "workshop") this.cb.onOpenWorkshop?.();
+      else if (act === "bulletin") this.cb.onOpenBulletin?.();
+      else if (act === "lighthouse") this.startLighthouseShift();
       else if (act === "fish") this.startFishing(target);
       else this.cb.onOpenTab?.(act);
+      return;
+    }
+    if (target.kind === "salvage") {
+      const res = this.game.collectSalvage(target.id);
+      if (!res.ok) { this.cb.onToast?.(res.msg); return; }
+      this.pet.animState = "celebrate"; this.pet.animTimer = 0.8;
+      this.spawnParticles(target.x, target.y, "#f5c518", 14);
+      this.spawnLootOrbs(target.x, target.y, "#f5c518", 4);
+      this.addPopup(target.x, target.y - 26, res.msg, "#fde047");
+      this.cb.onToast?.(res.msg);
       return;
     }
     if (target.kind === "tidepool") {
@@ -364,6 +384,27 @@ export class LivingIslandEngine {
     ctx.fillStyle = isl.flagAccent; ctx.fillRect(1202, 678, 44, 6);
     ctx.fillStyle = "#1e292b"; ctx.font = "bold 12px Georgia, serif"; ctx.textAlign = "center"; ctx.fillText(isl.name, 1200, 770);
 
+    // Lighthouse Sweeping Beam (Evening/Night) & Beach Salvage Crates
+    if (this.timeOfDay >= 16.8 || st.lighthouse?.litToday) {
+      const ang = this.t * 0.9;
+      ctx.save();
+      ctx.translate(1615, 1250);
+      ctx.rotate(ang);
+      const beam = ctx.createLinearGradient(0, 0, 260, 0);
+      beam.addColorStop(0, "rgba(253, 224, 71, 0.42)");
+      beam.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(260, -52); ctx.lineTo(260, 52); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    for (const sv of (st.lighthouse?.salvageSpots || [])) {
+      if (sv.found) continue;
+      ctx.fillStyle = "#b45309"; ctx.strokeStyle = "#fde047"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(sv.x - 16, sv.y - 12, 32, 24, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("📦", sv.x, sv.y + 4);
+    }
+
     // Timber Harbor Pier
     ctx.fillStyle = "#8a5c38"; ctx.strokeStyle = "#3f2816"; ctx.lineWidth = 3;
     ctx.fillRect(1165, 1300, 90, 134); ctx.strokeRect(1165, 1300, 90, 134);
@@ -466,6 +507,13 @@ export class LivingIslandEngine {
         PlayerAvatarRenderer.draw(ctx, n.x, n.y, n.avatar, { moving: n.moving, facing: n.facing, t: this.t, scale: 1 });
         ctx.fillStyle = "rgba(24,34,38,0.8)"; ctx.beginPath(); ctx.roundRect(n.x - 42, n.y - 54, 84, 16, 6); ctx.fill();
         ctx.fillStyle = "#fff"; ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.name, n.x, n.y - 42);
+        const cState = st.townBoard?.courier;
+        const courierTargetId = cState?.active && !cState.completed ? cState.stops[cState.index] : null;
+        if (courierTargetId === n.id) {
+          const bounce = Math.sin(this.t * 6) * 4;
+          ctx.font = "bold 16px sans-serif";
+          ctx.fillText("📮", n.x, n.y - 62 + bounce);
+        }
         if (n.bubble) {
           const bw = Math.max(115, n.bubble.length * 5.6);
           ctx.fillStyle = "#fffdf8"; ctx.strokeStyle = "#273437"; ctx.lineWidth = 1.6;

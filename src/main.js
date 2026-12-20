@@ -3,7 +3,7 @@ import { AudioEngine, TutorialManager } from "./modules/core-pet-ux.js";
 import { CUSTOM_OPTIONS, STYLE_PRESETS, createDefaultCustomization, PlayerAvatarRenderer, PetRendererV2 } from "./modules/customization-studio.js";
 import { TECHS, CIVICS, DISTRICTS, GOVERNMENTS, POLICY_CARDS, ISLAND_DECISIONS, DISTRICT_PLOTS, ERAS, createDefaultCivState, CivEngine } from "./modules/civ-progression.js";
 import { COMMODITIES, TRADE_DESTINATIONS, LOCALS_CATALOG, createDefaultEconomyState, EconomyEngine } from "./modules/locals-economy.js";
-import { createDefaultMotives, SimsLifestyleEngine } from "./modules/sims-npc-ai.js";
+import { createDefaultMotives, SimsLifestyleEngine, VILLAGER_PERKS, getHeartLevel, getActiveVillagerPerks, createDailyBulletin } from "./modules/sims-npc-ai.js";
 import { ECO_SPECIES, HEIRLOOM_META, FARM_CRAFT_RECIPES, createDefaultSporeFarm, SporeFarmEngine } from "./modules/spore-farming.js";
 import { LivingIslandEngine } from "./modules/island-world.js";
 import { OvercookedLunchEngine, BISTRO_UPGRADES } from "./modules/overcooked-lunch.js";
@@ -46,6 +46,8 @@ function createInitialState(mode = "survival") {
     pipDiet: { berry: 0, sandwich: 0, chowder: 0, activeTrait: null },
     digSpots: [],
     tidePools: [],
+    townBoard: createDailyBulletin(1),
+    lighthouse: { litToday: false, tradeBuffActive: false, shipsGuided: 0, salvageSpots: [] },
     woodChops: 0, oreMines: 0, fishCatches: 0, nodes: [],
   };
 }
@@ -74,6 +76,8 @@ class SuncrestGame {
         pipDiet: { ...base.pipDiet, ...(p.pipDiet || {}) },
         digSpots: Array.isArray(p.digSpots) ? p.digSpots : [],
         tidePools: Array.isArray(p.tidePools) ? p.tidePools : [],
+        townBoard: p.townBoard?.supply ? p.townBoard : createDailyBulletin(p.day || 1),
+        lighthouse: { ...base.lighthouse, ...(p.lighthouse || {}), salvageSpots: Array.isArray(p.lighthouse?.salvageSpots) ? p.lighthouse.salvageSpots : [] },
         civ: { ...base.civ, ...(p.civ || {}) },
         economy: { ...base.economy, ...(p.economy || {}) },
         sporeFarm: { ...base.sporeFarm, ...(p.sporeFarm || {}) },
@@ -121,6 +125,7 @@ class SuncrestGame {
     SimsLifestyleEngine.applyAction(this.state.motives, { social: 14, fun: 10 });
     this.audio.petVoice(this.state.custom.pet.voicePitch, this.state.motives.hunger >= 25);
     this.completeTutorial("pet");
+    this.trackBulletinTask("pet");
     CivEngine.triggerBoost(this.state.civ, "inspiration", "pet_bond");
     this.saveLocal();
     return `${this.state.custom.pet.name} purrs happily! (+Social, +Fun)`;
@@ -201,7 +206,7 @@ class SuncrestGame {
     const rec = WORKSHOP_RECIPES.find((r) => r.id === recipeId);
     if (!rec) return { ok: false, msg: "Recipe not found." };
     if (rec.kind === "permanent" && this.state.workshop?.[rec.id]) return { ok: false, msg: "Already crafted!" };
-    const coinCost = rec.cost.coins || 0;
+    const coinCost = Math.round((rec.cost.coins || 0) * this.getVillagerPerks().craftCostMult);
     if (this.state.coins < coinCost) return { ok: false, msg: `Need 🪙${coinCost}.` };
     for (const [k, q] of Object.entries(rec.cost)) {
       if (k !== "coins" && (this.state.inventory[k] || 0) < q) return { ok: false, msg: `Need ${q} ${k}.` };
@@ -222,9 +227,21 @@ class SuncrestGame {
     return { ok: true, msg: `Crafted ${rec.name}!` };
   }
 
+  getVillagerPerks() {
+    return getActiveVillagerPerks(this.state.economy?.locals || {});
+  }
+
+  trackBulletinTask(trackKey, amount = 1) {
+    const t = this.state.townBoard?.task;
+    if (!t || t.claimed || t.track !== trackKey) return;
+    t.progress = Math.min(t.goal, (t.progress || 0) + amount);
+  }
+
   awardSkill(key, xp) {
     const sk = this.state.skills[key]; if (!sk) return;
-    sk.xp += xp; while (sk.xp >= sk.level * 60) { sk.xp -= sk.level * 60; sk.level += 1; }
+    const mult = this.getVillagerPerks().skillXpMult;
+    sk.xp += Math.round(xp * mult);
+    while (sk.xp >= sk.level * 60) { sk.xp -= sk.level * 60; sk.level += 1; }
   }
 
   completeTutorial(stepId) {
@@ -297,6 +314,7 @@ class SuncrestGame {
     this.state.coins += coinGain;
     this.awardSkill("foraging", caught.xp || 14);
     if (++this.state.fishCatches >= 2) CivEngine.triggerBoost(this.state.civ, "eureka", "catch_fish");
+    this.trackBulletinTask("fish");
     if (perfect) this.audio.skillProc(); else this.audio.forage();
     this.saveLocal();
     const extras = [
@@ -321,9 +339,10 @@ class SuncrestGame {
   upgradeTool(toolKey) {
     const nextIdx = (this.state.tools[toolKey] || 0) + 1, tier = TOOL_TIERS[nextIdx];
     if (!tier) return { ok: false, msg: "Max tier!" };
-    if (this.state.coins < (tier.cost.coins || 0)) return { ok: false, msg: "Not enough coins." };
+    const toolCoins = Math.round((tier.cost.coins || 0) * this.getVillagerPerks().craftCostMult);
+    if (this.state.coins < toolCoins) return { ok: false, msg: `Need 🪙${toolCoins}.` };
     for (const [k, q] of Object.entries(tier.cost)) if (k !== "coins" && (this.state.inventory[k] || 0) < q) return { ok: false, msg: `Need ${q} ${k}` };
-    this.state.coins -= tier.cost.coins || 0;
+    this.state.coins -= toolCoins;
     for (const [k, q] of Object.entries(tier.cost)) if (k !== "coins") this.state.inventory[k] -= q;
     this.state.tools[toolKey] = nextIdx; this.audio.fanfare(); this.saveLocal();
     return { ok: true, msg: `Upgraded ${toolKey} to ${tier.name}!` };
@@ -338,6 +357,108 @@ class SuncrestGame {
     CivEngine.triggerBoost(this.state.civ, "inspiration", "play_sport");
     this.saveLocal();
     return total;
+  }
+
+  claimSupplyQuest() {
+    const sup = this.state.townBoard?.supply;
+    if (!sup || sup.claimed) return { ok: false, msg: "Already completed today." };
+    if (this.state.mode !== "creative" && (this.state.inventory[sup.item] || 0) < sup.qty) {
+      return { ok: false, msg: `Need ${sup.qty} ${sup.item} in your satchel.` };
+    }
+    if (this.state.mode !== "creative") this.state.inventory[sup.item] -= sup.qty;
+    sup.claimed = true;
+    this.state.coins += sup.rewardCoins;
+    const rel = this.state.economy.locals[sup.localId];
+    const socialMult = this.state.pipDiet?.activeTrait === "social" ? 1.25 : 1.0;
+    if (rel) rel.affinity = Math.min(100, rel.affinity + Math.round(sup.affinity * socialMult));
+    this.audio.fanfare();
+    this.saveLocal();
+    return { ok: true, msg: `Delivered ${sup.title}! +🪙${sup.rewardCoins} & +${Math.round(sup.affinity * socialMult)} Affinity!` };
+  }
+
+  claimTaskQuest() {
+    const t = this.state.townBoard?.task;
+    if (!t || t.claimed) return { ok: false, msg: "Already claimed today." };
+    if ((t.progress || 0) < t.goal) return { ok: false, msg: `Progress: ${t.progress || 0}/${t.goal}.` };
+    t.claimed = true;
+    this.state.coins += t.rewardCoins;
+    if (t.bonusItem && t.bonusQty) {
+      this.state.inventory[t.bonusItem] = (this.state.inventory[t.bonusItem] || 0) + t.bonusQty;
+    }
+    this.audio.fanfare();
+    this.saveLocal();
+    return { ok: true, msg: `Quest Complete! +🪙${t.rewardCoins} & +${t.bonusQty} ${t.bonusItem}!` };
+  }
+
+  startCourierRun() {
+    const c = this.state.townBoard?.courier;
+    if (!c) return { ok: false, msg: "No mail today." };
+    if (c.completed) return { ok: false, msg: "All parcels delivered today!" };
+    c.active = true;
+    this.audio.forage();
+    this.saveLocal();
+    const target = LOCALS_CATALOG.find((x) => x.id === c.stops[c.index]);
+    return { ok: true, msg: `📮 Mail satchel ready! Deliver parcel 1/3 to ${target?.name || "local"}!` };
+  }
+
+  deliverCourierParcel(localId) {
+    const c = this.state.townBoard?.courier;
+    if (!c || !c.active || c.completed) return null;
+    if (c.stops[c.index] !== localId) return null;
+    const streakPay = [25, 35, 55][c.index] || 30;
+    this.state.coins += streakPay;
+    const rel = this.state.economy.locals[localId];
+    const socialMult = this.state.pipDiet?.activeTrait === "social" ? 1.25 : 1.0;
+    if (rel) rel.affinity = Math.min(100, rel.affinity + Math.round(10 * socialMult));
+    SimsLifestyleEngine.applyAction(this.state.motives, { social: 12, fun: 8 });
+    this.awardSkill("athletics", 16);
+    c.index += 1;
+    if (c.index >= c.stops.length) {
+      c.completed = true;
+      c.active = false;
+      this.state.coins += 20;
+      this.audio.fanfare();
+      this.saveLocal();
+      return { done: true, msg: `📮 All 3 parcels delivered! +🪙${streakPay + 20} Courier Streak Bonus!` };
+    }
+    const nextLocal = LOCALS_CATALOG.find((x) => x.id === c.stops[c.index]);
+    this.audio.skillProc();
+    this.saveLocal();
+    return { done: false, msg: `📮 Parcel delivered (+🪙${streakPay})! Next stop: ${nextLocal?.name} (${c.index + 1}/3)` };
+  }
+
+  completeLighthouseShift({ shipsGuided = 0, isNight = false }) {
+    const lh = this.state.lighthouse;
+    if (lh.litToday) return { ok: false, msg: "Lighthouse beacon already tended today!" };
+    lh.litToday = true;
+    lh.shipsGuided = (lh.shipsGuided || 0) + shipsGuided;
+    const basePay = isNight ? 32 : 16;
+    const coins = Math.max(15, shipsGuided * basePay + (shipsGuided >= 3 && isNight ? 25 : 0));
+    this.state.coins += coins;
+    this.awardSkill("foraging", 14 + shipsGuided * 6);
+    if (isNight && shipsGuided >= 2) {
+      lh.tradeBuffActive = true;
+    }
+    this.audio.fanfare();
+    this.saveLocal();
+    return {
+      ok: true,
+      coins,
+      msg: isNight
+        ? `🗼 Night Shift complete! Guided ${shipsGuided}/3 ships (+🪙${coins})${shipsGuided >= 2 ? " · +15% Trade & Dawn Beach Salvage unlocked!" : ""}`
+        : `🗼 Daytime lens drill done! Guided ${shipsGuided}/3 boats (+🪙${coins}). Return after 17:00 for full Night Shift rewards!`,
+    };
+  }
+
+  collectSalvage(spotId) {
+    const spot = (this.state.lighthouse?.salvageSpots || []).find((s) => s.id === spotId && !s.found);
+    if (!spot) return { ok: false, msg: "Crate already collected!" };
+    spot.found = true;
+    this.state.coins += spot.coins;
+    this.state.inventory[spot.drop] = (this.state.inventory[spot.drop] || 0) + spot.qty;
+    this.audio.skillProc();
+    this.saveLocal();
+    return { ok: true, msg: `📦 Beach Salvage! +${spot.qty} ${spot.drop} & +🪙${spot.coins}` };
   }
 
   sleepNextDay() {
@@ -356,8 +477,41 @@ class SuncrestGame {
     const tradeRes = EconomyEngine.tickDailyMarket(this.state.economy, this.state.weather, this.seasonName, this.state.civ);
     const civRes = CivEngine.advanceDay(this.state.civ, this.state.economy.loyalty);
     const farmEco = SporeFarmEngine.tickDay(this.state.sporeFarm, this.state.weather, { hasSprinkler: Boolean(this.state.workshop?.eco_sprinkler) });
-    const dailyGold = civRes.yields.gold + tradeRes.routeGold;
+    const perks = this.getVillagerPerks();
+    const lh = this.state.lighthouse || { litToday: false, tradeBuffActive: false, salvageSpots: [] };
+    const tradeMult = perks.tradeGoldMult * (lh.tradeBuffActive ? 1.15 : 1.0);
+    const dailyGold = Math.round(civRes.yields.gold * perks.civGoldMult) + Math.round(tradeRes.routeGold * tradeMult);
     this.state.coins += dailyGold;
+
+    const morningNotes = [];
+    if (lh.tradeBuffActive) {
+      lh.salvageSpots = [
+        { id: "salv_1", x: 1410, y: 1352, label: "Washed-Up Timber Crate", drop: "wood",      qty: 4, coins: 22, found: false },
+        { id: "salv_2", x: 1525, y: 1340, label: "Harbor Salvage Chest",   drop: "copperOre", qty: 2, coins: 30, found: false },
+      ];
+      morningNotes.push("🗼 Lighthouse +15% Trade & 2 Beach Salvage crates washed ashore!");
+    } else {
+      lh.salvageSpots = [];
+    }
+    lh.litToday = false;
+    lh.tradeBuffActive = false;
+
+    for (const sid of perks.careSenders) {
+      const g = VILLAGER_PERKS[sid]?.gift;
+      if (!g) continue;
+      for (const [k, q] of Object.entries(g)) {
+        if (k === "coins") this.state.coins += q;
+        else this.state.inventory[k] = (this.state.inventory[k] || 0) + q;
+      }
+    }
+    if (perks.careSenders.length) morningNotes.push(`💌 ${perks.careSenders.length} Villager Care Package(s) arrived!`);
+    if (perks.helpers.includes("clara")) this.state.economy.loyalty = Math.min(100, (this.state.economy.loyalty || 75) + 5);
+    if (perks.helpers.includes("marcus")) this.state.coins += 30;
+    if (perks.helpers.includes("tessa")) this.state.inventory.ironOre = (this.state.inventory.ironOre || 0) + 1;
+    if (perks.helpers.includes("bruno")) this.state.inventory.herb = (this.state.inventory.herb || 0) + 2;
+    if (perks.helpers.includes("mira")) this.state.coins += 25;
+
+    this.state.townBoard = createDailyBulletin(this.state.day);
 
     if (this.state.day % 2 === 0 && !this.state.civ.pendingDecisionId) {
       const nextDec = ISLAND_DECISIONS.find((d) => !this.state.civ.resolvedDecisions[d.id]);
@@ -366,7 +520,7 @@ class SuncrestGame {
     this.spawnDailyNodes();
     this.audio.forage();
     this.saveLocal();
-    return `Day ${this.state.day} (${this.seasonName} · ${this.state.weather})! +${dailyGold} Gold · Farm T${farmEco.tScore}. ${civRes.notes.join(" ")}`;
+    return `Day ${this.state.day} (${this.seasonName} · ${this.state.weather})! +${dailyGold} Gold · Farm T${farmEco.tScore}. ${[...civRes.notes, ...morningNotes].join(" ")}`;
   }
 }
 
@@ -450,6 +604,8 @@ const islandEngine = new LivingIslandEngine(document.getElementById("island-canv
   onOpenPlot: (plotId) => openPlotModal(plotId),
   onOpenCottage: () => openCottageModal(),
   onOpenWorkshop: () => openWorkshopModal(),
+  onOpenBulletin: () => openBulletinModal(),
+  onLighthouseFinish: (res) => { const out = game.completeLighthouseShift(res); toast(out.msg); },
   onPlannedFeature: (name) => showPlannedPopup(name),
   onAquaticEasterEgg: () => showAquaticEasterEgg(),
   onToast: toast,
@@ -458,8 +614,10 @@ const islandEngine = new LivingIslandEngine(document.getElementById("island-canv
 const lunchEngine = new OvercookedLunchEngine(
   document.getElementById("lunch-canvas"), audio,
   ({ earned, served, goalMet, farmFreshUsed = 0, takeHomeMeals = 0, repGained = 0, moraleBoost = 0 }) => {
-    game.state.coins += earned;
+    const brunoPay = Math.round(earned * game.getVillagerPerks().bistroPayMult);
+    game.state.coins += brunoPay;
     game.state.bistro.shiftsDone = (game.state.bistro.shiftsDone || 0) + 1;
+    game.trackBulletinTask("bistro");
     game.state.bistro.rep = (game.state.bistro.rep || 0) + repGained;
     if (takeHomeMeals > 0) {
       const chowders = Math.floor(takeHomeMeals / 2);
@@ -683,7 +841,7 @@ function renderSporeFarmTab() {
       }).join("")}
     </div>
   `;
-  el.querySelectorAll("button[data-tf]").forEach((b) => { b.onclick = () => { SporeFarmEngine.terraform(farm, b.dataset.tf); audio.forage(); game.saveLocal(); renderSporeFarmTab(); }; });
+  el.querySelectorAll("button[data-tf]").forEach((b) => { b.onclick = () => { SporeFarmEngine.terraform(farm, b.dataset.tf); game.trackBulletinTask("farm"); audio.forage(); game.saveLocal(); renderSporeFarmTab(); }; });
   el.querySelectorAll("button[data-harv]").forEach((b) => { b.onclick = () => { const r = SporeFarmEngine.harvestSlot(farm, Number(b.dataset.harv), game.state.inventory); audio.fanfare(); game.saveLocal(); toast(r.msg); renderSporeFarmTab(); }; });
   el.querySelector("#btn-farm-windbreak").onclick = () => { const r = SporeFarmEngine.buildWindbreak(farm, game.state); if (r.ok) audio.fanfare(); game.saveLocal(); toast(r.msg); renderSporeFarmTab(); };
   el.querySelectorAll("[data-farm-craft]").forEach((b) => {
@@ -711,33 +869,131 @@ function openLocalModal(localId, agent) {
   const l = LOCALS_CATALOG.find((x) => x.id === localId), rel = game.state.economy.locals[localId];
   game.state.economy.metLocals[localId] = true;
   if (Object.keys(game.state.economy.metLocals).length >= 3) CivEngine.triggerBoost(game.state.civ, "eureka", "meet_locals");
+
+  const mailRes = game.deliverCourierParcel(localId);
+  if (mailRes) {
+    agent?.remember("Received a Harbor Postmaster parcel!");
+    toast(mailRes.msg);
+  }
+
+  const socialMult = game.state.pipDiet?.activeTrait === "social" ? 1.25 : 1.0;
   if (!rel.talkedToday) {
-    rel.talkedToday = true; rel.affinity = Math.min(100, rel.affinity + 8);
+    rel.talkedToday = true;
+    rel.affinity = Math.min(100, rel.affinity + Math.round(8 * socialMult));
     SimsLifestyleEngine.applyAction(game.state.motives, { social: 18, fun: 6 });
     agent?.remember(`Chatted with ${game.state.custom.player.name}`);
     audio.petVoice(1.0, true);
   }
   game.saveLocal();
-  const hearts = "❤️".repeat(Math.floor(rel.affinity / 20)) + "🤍".repeat(5 - Math.floor(rel.affinity / 20));
+
+  const heartLv = getHeartLevel(rel.affinity);
+  const hearts = "❤️".repeat(heartLv) + "🤍".repeat(5 - heartLv);
+  const perkInfo = VILLAGER_PERKS[localId];
+  const sup = game.state.townBoard?.supply;
+  const hasSupplyForLocal = sup && !sup.claimed && sup.localId === localId;
   const giftable = Object.entries(game.state.inventory).filter(([, q]) => q > 0);
+
   openModal(`
     <div style="display:flex; justify-content:space-between; align-items:center;"><h2 style="margin:0;">${l.name} (${l.role})</h2><button class="icon-btn secondary" id="m-close">✕</button></div>
-    <div style="margin:6px 0;">Bond: ${hearts} (${rel.affinity}/100) · Activity: <i>${agent?.goal?.label || l.role}</i></div>
+    <div style="margin:6px 0;">Bond: ${hearts} (${rel.affinity}/100) · Fav Gift: <b>${l.favGift}</b> · Activity: <i>${agent?.goal?.label || l.role}</i></div>
+    ${mailRes ? `<div class="card" style="background:#dcfce7; border-color:#16a34a; margin-bottom:8px; font-weight:700;">${mailRes.msg}</div>` : ""}
     <div class="card" style="background:#fff; margin-bottom:10px;">${EconomyEngine.getLocalDialogue(localId, game.state)}</div>
+    ${perkInfo ? `<div class="card" style="margin-bottom:10px; font-size:0.78rem;">
+      <div style="font-weight:800; color:var(--teal-dark); margin-bottom:4px;">Friendship Perks</div>
+      <div style="opacity:${heartLv >= 3 ? 1 : 0.55};">${heartLv >= 3 ? "✅" : "🔒"} <b>3 Hearts:</b> ${perkInfo.h3}</div>
+      <div style="opacity:${heartLv >= 4 ? 1 : 0.55};">${heartLv >= 4 ? "✅" : "🔒"} <b>4 Hearts:</b> ${perkInfo.h4}</div>
+      <div style="opacity:${heartLv >= 5 ? 1 : 0.55};">${heartLv >= 5 ? "✅" : "🔒"} <b>5 Hearts:</b> ${perkInfo.h5}</div>
+    </div>` : ""}
+    ${hasSupplyForLocal ? `<div style="margin-bottom:10px;"><button id="btn-local-supply" class="btn green" style="width:100%;">📦 Turn In Bulletin Order: ${sup.qty} ${sup.item} (+🪙${sup.rewardCoins})</button></div>` : ""}
     <div style="display:flex; flex-wrap:wrap; gap:6px;">
-      ${!rel.giftedToday && giftable.length ? giftable.slice(0, 5).map(([k, q]) => `<button class="btn ghost" data-gift="${k}">🎁 Gift ${k} (${q})</button>`).join("") : `<span class="stat-pill">Gifted today!</span>`}
+      ${!rel.giftedToday && giftable.length ? giftable.slice(0, 6).map(([k, q]) => `<button class="btn ghost" data-gift="${k}">🎁 Gift ${k} (${q})</button>`).join("") : `<span class="stat-pill">Gifted today!</span>`}
     </div>
   `, (m) => {
     m.querySelector("#m-close").onclick = closeModal;
+    const supBtn = m.querySelector("#btn-local-supply");
+    if (supBtn) {
+      supBtn.onclick = () => {
+        const res = game.claimSupplyQuest();
+        toast(res.msg);
+        if (res.ok) openLocalModal(localId, agent);
+      };
+    }
     m.querySelectorAll("button[data-gift]").forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.gift; game.state.inventory[k] -= 1; rel.giftedToday = true;
-        rel.affinity = Math.min(100, rel.affinity + (k === l.favGift ? 24 : 12));
+        const gain = Math.round((k === l.favGift ? 24 : 12) * socialMult);
+        rel.affinity = Math.min(100, rel.affinity + gain);
         agent?.remember(`Loved the ${k} gift!`);
         if (++game.state.economy.giftsGivenCount >= 2) CivEngine.triggerBoost(game.state.civ, "inspiration", "gift_local");
         audio.fanfare(); game.saveLocal(); openLocalModal(localId, agent);
       };
     });
+  });
+}
+
+function openBulletinModal() {
+  const st = game.state;
+  const tb = st.townBoard || createDailyBulletin(st.day);
+  const sup = tb.supply, tsk = tb.task, c = tb.courier;
+  const supLocal = LOCALS_CATALOG.find((x) => x.id === sup.localId);
+  const nextStop = c.stops[c.index] ? LOCALS_CATALOG.find((x) => x.id === c.stops[c.index]) : null;
+  const lh = st.lighthouse || {};
+  const perks = game.getVillagerPerks();
+  const activePerks = [
+    perks.civGoldMult > 1 ? "Mayor Clara (+12% Civ Gold)" : "",
+    perks.tradeGoldMult > 1 ? "Marcus (+15% Trade Gold)" : "",
+    perks.craftCostMult < 1 ? "Tessa (-15% Craft Coins)" : "",
+    perks.bistroPayMult > 1 ? "Chef Bruno (+12% Bistro Pay)" : "",
+    perks.skillXpMult > 1 ? "Coach Cole (+15% Skill XP)" : "",
+    perks.derbyPayMult > 1 ? "Mira (+15% Derby Pay)" : "",
+  ].filter(Boolean);
+
+  openModal(`
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="margin:0;">📋 Suncrest Town Bulletin & Jobs</h2>
+      <button class="icon-btn secondary" id="tb-close">✕</button>
+    </div>
+    <p style="font-size:0.82rem; color:var(--ink-soft); margin:6px 0 10px;">Day ${st.day} town notices, Postmaster parcel runs, and Lighthouse status.</p>
+
+    <div class="card" style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-weight:800; color:var(--teal-dark);">📦 Supply Request — ${sup.title}</div>
+          <div style="font-size:0.78rem; color:var(--ink-soft);">For ${supLocal?.name}: Bring <b>${sup.qty} ${sup.item}</b> (Have: ${st.inventory[sup.item] || 0}) · Reward: 🪙${sup.rewardCoins} & +${sup.affinity} Affinity</div>
+        </div>
+        <button id="tb-claim-sup" class="btn ${sup.claimed ? "ghost" : "green"}" ${sup.claimed ? "disabled" : ""}>${sup.claimed ? "✓ Done" : "Deliver"}</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-weight:800; color:var(--teal-dark);">⭐ Daily Task — ${tsk.title}</div>
+          <div style="font-size:0.78rem; color:var(--ink-soft);">Progress: <b>${tsk.progress || 0}/${tsk.goal}</b> · Reward: 🪙${tsk.rewardCoins} & +${tsk.bonusQty} ${tsk.bonusItem}</div>
+        </div>
+        <button id="tb-claim-tsk" class="btn ${tsk.claimed ? "ghost" : "gold"}" ${tsk.claimed || (tsk.progress || 0) < tsk.goal ? "disabled" : ""}>${tsk.claimed ? "✓ Claimed" : "Claim"}</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-weight:800; color:var(--teal-dark);">📮 Harbor Postmaster Courier Run</div>
+          <div style="font-size:0.78rem; color:var(--ink-soft);">${c.completed ? "All 3 parcels delivered today!" : c.active ? `Active! Deliver parcel ${c.index + 1}/3 to <b>${nextStop?.name}</b> (look for 📮 on the island!).` : "Deliver 3 parcels across Suncrest Isle for streak gold (+🪙135 total) & villager affinity."}</div>
+        </div>
+        <button id="tb-start-mail" class="btn ${c.completed || c.active ? "ghost" : "green"}" ${c.completed || c.active ? "disabled" : ""}>${c.completed ? "✓ Done" : c.active ? "In Progress" : "Accept Run"}</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:10px; font-size:0.78rem;">
+      <div><b>🗼 Lighthouse Night Shift:</b> ${lh.litToday ? "Beacon tended today ✅" : "Visit Suncrest Lighthouse on the SE headland after 17:00 for +15% next-day Trade & Dawn Beach Salvage!"}</div>
+      <div style="margin-top:4px;"><b>❤️ Active Villager Perks:</b> ${activePerks.length ? activePerks.join(" · ") : "Reach 3 Hearts (60 Affinity) with locals to unlock permanent island perks!"}</div>
+    </div>
+  `, (m) => {
+    m.querySelector("#tb-close").onclick = closeModal;
+    m.querySelector("#tb-claim-sup").onclick = () => { const r = game.claimSupplyQuest(); toast(r.msg); openBulletinModal(); };
+    m.querySelector("#tb-claim-tsk").onclick = () => { const r = game.claimTaskQuest(); toast(r.msg); openBulletinModal(); };
+    m.querySelector("#tb-start-mail").onclick = () => { const r = game.startCourierRun(); toast(r.msg); closeModal(); };
   });
 }
 
@@ -1160,6 +1416,13 @@ function renderAllUI() {
   wsBtn.textContent = `🔨 Island Workshop (${builtCount}/5)`;
   wsBtn.onclick = () => openWorkshopModal();
   upBox.appendChild(wsBtn);
+  const tbBtn = document.createElement("button");
+  tbBtn.id = "btn-open-bulletin-side";
+  tbBtn.className = "btn gold";
+  const cObj = st.townBoard?.courier;
+  tbBtn.textContent = cObj?.active && !cObj.completed ? `📮 Mail (${cObj.index + 1}/3)` : "📋 Town Bulletin";
+  tbBtn.onclick = () => openBulletinModal();
+  upBox.appendChild(tbBtn);
 
   const roleWrap = document.createElement("div");
   roleWrap.style.cssText = "grid-column:1/-1; margin-top:6px; padding-top:8px; border-top:1px dashed var(--border);";
