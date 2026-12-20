@@ -117,46 +117,48 @@ export class PlayerAvatarRenderer {
 }
 
 export class PetRendererV2 {
-  static draw(ctx, x, y, rawPet, anim = { state: "idle", t: 0, hunger: 80, scale: 1 }) {
-    const pet = { ...createDefaultCustomization().pet, ...(rawPet || {}) };
-    const scale = anim.scale ?? 1, hungry = (anim.hunger ?? 80) < 25, t = anim.t || 0;
-    const bobY = Math.sin(t * (hungry ? 1.8 : 4.2)) * (hungry ? 1.4 : 4.0) - (anim.state === "celebrate" ? Math.abs(Math.sin(t * 9)) * 12 : 0);
-    const rx = 38 * (pet.widthScale || 1), ry = 32 * (pet.heightScale || 1), stroke = "#1e2629";
-
-    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
-    ctx.fillStyle = "rgba(24,34,38,0.18)"; ctx.beginPath(); ctx.ellipse(0, ry + 11, rx * 0.85, 8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.translate(0, bobY);
-
-    if (pet.bodyShape === "cloud") {
-      const puffs = [{ox:0,oy:0,r:Math.min(rx,ry)*0.96},{ox:-rx*0.58,oy:ry*0.12,r:ry*0.56},{ox:rx*0.58,oy:ry*0.12,r:ry*0.56},{ox:-rx*0.34,oy:-ry*0.44,r:ry*0.54},{ox:rx*0.34,oy:-ry*0.44,r:ry*0.54}];
-      ctx.fillStyle = stroke; for (const p of puffs) { ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r + 4, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = pet.primaryColor; for (const p of puffs) { ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r, 0, Math.PI * 2); ctx.fill(); }
-    } else {
-      ctx.fillStyle = pet.primaryColor; ctx.strokeStyle = stroke; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  static draw(ctx, x, y, rawPet, anim = { state: "idle", t: 0, hunger: 100, scale: 0.62 }) {
+    const cfg = { ...createDefaultCustomization().pet, ...(rawPet || {}) };
+    const scale = anim.scale ?? 0.62, t = anim.t || 0;
+    const bob = anim.state === "celebrate" ? Math.abs(Math.sin(t * 12)) * 10 : Math.sin(t * 3) * 2.5;
+    ctx.save(); ctx.translate(x, y - bob);
+    ctx.fillStyle = "rgba(20,30,34,0.2)"; ctx.beginPath(); ctx.ellipse(0, 26 * scale, 22 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.fill();
+    const w = (cfg.widthScale || 1) * 26 * scale, h = (cfg.heightScale || 1) * 24 * scale;
+    ctx.fillStyle = cfg.primaryColor || "#f4a3b8"; ctx.strokeStyle = "#1e292b"; ctx.lineWidth = 2.6 * scale;
+    ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (cfg.ears && cfg.ears !== "none") {
+      ctx.fillStyle = cfg.accentColor || "#f5d782";
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(side * 12 * scale, -14 * scale); ctx.lineTo(side * 22 * scale, -34 * scale); ctx.lineTo(side * 2 * scale, -22 * scale); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
     }
-
-    ctx.fillStyle = stroke;
-    ctx.beginPath(); ctx.arc(-rx * 0.33, -4, 5.2, 0, Math.PI * 2); ctx.arc(rx * 0.33, -4, 5.2, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = stroke; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(-4.2, 7, 4.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.arc(4.2, 7, 4.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+    if (cfg.markings === "stripes") { ctx.strokeStyle = cfg.accentColor || "#f5d782"; ctx.lineWidth = 2.5 * scale; for (const dx of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(dx * scale, -18 * scale); ctx.lineTo((dx - 3) * scale, 6 * scale); ctx.stroke(); } }
+    else if (cfg.markings === "forehead_star") { ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(0, -28 * scale, 4.5 * scale, 0, Math.PI * 2); ctx.fill(); }
+    else if (cfg.markings === "spots") { ctx.fillStyle = cfg.accentColor || "#f5d782"; for (const [ox, oy] of [[-14,-6],[14,-4],[0,10]]) { ctx.beginPath(); ctx.arc(ox * scale, oy * scale, 4 * scale, 0, Math.PI * 2); ctx.fill(); } }
+    ctx.fillStyle = "#1e292b";
+    for (const ex of [-8, 8]) { ctx.beginPath(); ctx.arc(ex * scale, -4 * scale, 3.2 * scale, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(0, 4 * scale, 5 * scale, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    if (cfg.neckwear === "scarf") { ctx.fillStyle = "#dc2626"; ctx.fillRect(-18 * scale, 12 * scale, 36 * scale, 8 * scale); }
+    else if (cfg.neckwear === "bell") { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 18 * scale, 5.5 * scale, 0, Math.PI * 2); ctx.fill(); }
+    else if (cfg.neckwear === "bowtie") { ctx.fillStyle = "#2563eb"; ctx.beginPath(); ctx.moveTo(0, 16 * scale); ctx.lineTo(-12 * scale, 10 * scale); ctx.lineTo(-12 * scale, 22 * scale); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 16 * scale); ctx.lineTo(12 * scale, 10 * scale); ctx.lineTo(12 * scale, 22 * scale); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
 }
 
 export const OUTFIT_PERKS = {
   hat: {
-    sunhat:     { label: "Sunshade",       desc: "-15% midday energy drain",        energySave: 0.15 },
-    headphones: { label: "Lo-Fi Focus",    desc: "+10% skill XP & calm vibes",       xpMult: 1.10 },
-    captain:    { label: "Harbor Command", desc: "+10% fishing & trade gold",       tradeMult: 1.10 },
-    crown:      { label: "Civic Presence", desc: "+15% villager affinity",          bondMult: 1.15 },
-    flowers:    { label: "Meadow Charm",   desc: "+10% forage & farm yields",       forageMult: 1.10 },
+    sunhat:     { label: "Sunhat (-15% Gather Energy)", energySave: 0.15 },
+    headphones: { label: "Headphones (+10% XP)",        xpMult: 1.10 },
+    captain:    { label: "Captain (+10% Fish/Trade)",   tradeMult: 1.10 },
+    crown:      { label: "Crown (+15% Bond)",           bondMult: 1.15 },
+    flowers:    { label: "Flowers (+10% Forage)",       forageMult: 1.10 },
   },
   backpack: {
-    satchel:    { label: "Field Satchel",  desc: "+10% gathering crit chance",      critBonus: 0.10 },
-    hiking:     { label: "Trail Pack",     desc: "+8% walking speed",               speedMult: 1.08 },
-    bass:       { label: "Stage Rig",      desc: "+15% Bistro tips & morale",       bistroMult: 1.15 },
-    acoustic:   { label: "Busker Case",    desc: "+12% social & fun recovery",      bondMult: 1.12 },
-    cape:       { label: "Story Cloak",    desc: "+10% Era & event prestige",      eventMult: 1.10 },
+    satchel:    { label: "Satchel (+10% Crit)",         critBonus: 0.10 },
+    hiking:     { label: "Hiking Pack (+8% Speed)",     speedMult: 1.08 },
+    bass:       { label: "Bass Case (+15% Bistro)",     bistroMult: 1.15 },
+    acoustic:   { label: "Guitar Case (+12% Bond)",     bondMult: 1.12 },
+    cape:       { label: "Cape (+10% Event Coins)",     eventMult: 1.10 },
   },
 };
 

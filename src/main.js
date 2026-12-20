@@ -1179,6 +1179,14 @@ function renderCatalogueSection(container, title, fields, target) {
 function renderStudioControls() {
   if (studioSubTab === "rig") return;
   const box = document.getElementById("creator-controls");
+  /* G8.2_RIG_NOTICE */
+  if (game.state.customRig?.enabled && studioSubTab === "player") {
+    const n = document.createElement("div");
+    n.style.cssText = "background:#fef3c7;border:1.5px solid #d97706;border-radius:10px;padding:7px 10px;font-size:0.78rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;";
+    n.innerHTML = '<span><b>🎭 Drawn Rig Active:</b> Your hand-drawn sprite overrides avatar clothes on the island.</span><button id="btn-disable-rig-notice" class="btn ghost" style="padding:3px 8px;">Use Avatar</button>';
+    box.appendChild(n);
+    n.querySelector("#btn-disable-rig-notice").onclick = () => { game.state.customRig.enabled = false; game.saveLocal(); renderStudioControls(); };
+  }
   box.innerHTML = "";
   const target = game.state.custom[studioSubTab];
 

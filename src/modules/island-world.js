@@ -5,22 +5,21 @@ import { createNPCAgents } from "./sims-npc-ai.js";
 import { DISTRICT_PLOTS, DISTRICTS } from "./civ-progression.js";
 
 export const LANDMARKS = [
-  { id: "home",      label: "Your Cottage (Sleep / Bath / Relax)", x: 760,  y: 495,  w: 132, h: 92,  action: "cottage", icon: "🏡" },
-  { id: "town_hall", label: "Town Hall (Civ Council)",             x: 1180, y: 505,  w: 154, h: 98,  action: "civ",     icon: "🏛️" },
-  { id: "bistro",    label: "Seaside Bistro (Kitchen Shift)",      x: 865,  y: 695,  w: 126, h: 82,  action: "lunch",   icon: "🍲" },
-  { id: "farm",      label: "Eco-Farm (Spore Terraforming)",       x: 560,  y: 785,  w: 146, h: 94,  action: "farm",    icon: "🌱" },
-  { id: "market",    label: "Harbor Exchange (Economy)",           x: 1325, y: 1130, w: 134, h: 82,  action: "market",  icon: "⚖️" },
-  { id: "pier",      label: "Harbor Pier (Go Fishing)",            x: 1210, y: 1355, w: 110, h: 65,  action: "fish",    icon: "🎣" },
-  { id: "workshop",  label: "Timber Workshop (Craft Gear & Decor)",x: 1475, y: 525,  w: 126, h: 82,  action: "workshop",icon: "🔨" },
-  { id: "bulletin",  label: "Town Bulletin & Postmaster Board",    x: 1110, y: 645,  w: 84,  h: 58,  action: "bulletin",icon: "📋" },
-  { id: "lighthouse",label: "Suncrest Lighthouse (Night Shift)",   x: 1615, y: 1285, w: 96,  h: 112, action: "lighthouse",icon: "🗼" },
-  { id: "futsal",    label: "Futsal Pitch (Planned Update)",       x: 1850, y: 945,  w: 165, h: 108, action: "futsal",  icon: "⚽", planned: true },
-  { id: "pool",      label: "Billiards Lounge (Planned Update)",   x: 1630, y: 970,  w: 120, h: 84,  action: "pool",    icon: "🎱", planned: true },
-  { id: "golf",      label: "Putt Party Greens (Planned Update)",  x: 1820, y: 1210, w: 155, h: 96,  action: "golf",    icon: "⛳", planned: true },
-  { id: "casino",    label: "Velvet Casino Den (Slots & Cards)",   x: 890,  y: 1165, w: 140, h: 88,  action: "casino",  icon: "🎰" },
-  { id: "derby",     label: "Suncrest Downs (Island Derby)",       x: 520,  y: 1065, w: 175, h: 105, action: "derby",   icon: "🏇" },
+  { id: "home",       label: "Cottage",         x: 680,  y: 520,  w: 132, h: 92,  action: "cottage",    icon: "🏡" },
+  { id: "farm",       label: "Eco-Farm",        x: 540,  y: 860,  w: 146, h: 94,  action: "farm",       icon: "🌱" },
+  { id: "derby",      label: "Suncrest Downs",  x: 560,  y: 1250, w: 175, h: 105, action: "derby",      icon: "🏇" },
+  { id: "town_hall",  label: "Town Hall",       x: 1180, y: 470,  w: 154, h: 98,  action: "civ",        icon: "🏛️" },
+  { id: "bulletin",   label: "Bulletin Board",  x: 1420, y: 500,  w: 92,  h: 62,  action: "bulletin",   icon: "📋" },
+  { id: "workshop",   label: "Timber Workshop", x: 1860, y: 510,  w: 134, h: 86,  action: "workshop",   icon: "🔨" },
+  { id: "bistro",     label: "Seaside Bistro",  x: 960,  y: 860,  w: 132, h: 86,  action: "lunch",      icon: "🍲" },
+  { id: "casino",     label: "Velvet Casino",   x: 960,  y: 1280, w: 142, h: 90,  action: "casino",     icon: "🎰" },
+  { id: "market",     label: "Harbor Exchange", x: 1560, y: 1160, w: 140, h: 86,  action: "market",     icon: "⚖️" },
+  { id: "pier",       label: "Harbor Pier",     x: 1320, y: 1460, w: 112, h: 68,  action: "fish",       icon: "🎣" },
+  { id: "lighthouse", label: "Lighthouse",      x: 2040, y: 1380, w: 98,  h: 116, action: "lighthouse", icon: "🗼" },
+  { id: "futsal",     label: "Futsal (Planned)",x: 2240, y: 940,  w: 165, h: 108, action: "futsal",     icon: "⚽", planned: true },
+  { id: "pool",       label: "Pool (Planned)",  x: 2020, y: 980,  w: 120, h: 84,  action: "pool",       icon: "🎱", planned: true },
+  { id: "golf",       label: "Golf (Planned)",  x: 2260, y: 1220, w: 155, h: 96,  action: "golf",       icon: "⛳", planned: true },
 ];
-
 // Hidden Aquatic Update Easter Egg off the tip of the Harbor Pier
 const AQUATIC_EGG = { id: "aquatic_egg", x: 1210, y: 1448, label: "Strange Bubbling Brass Bell (?)" };
 
@@ -31,7 +30,7 @@ export class LivingIslandEngine {
     this.game = game;
     this.cb = callbacks;
 
-    this.world = { w: 2200, h: 1520 };
+    this.world = { w: 2640, h: 1760 };
     this.player = { x: 1120, y: 740, vx: 0, vy: 0, facing: 1, tx: null, ty: null, moving: false };
     this.pet = { x: 1058, y: 762, animState: "idle", animTimer: 0 };
     this.cam = { x: 650, y: 490 };
@@ -389,7 +388,7 @@ export class LivingIslandEngine {
     if (this.timeOfDay >= 16.8 || st.lighthouse?.litToday) {
       const ang = this.t * 0.9;
       ctx.save();
-      ctx.translate(1615, 1250);
+      ctx.translate(2040, 1345);
       ctx.rotate(ang);
       const beam = ctx.createLinearGradient(0, 0, 260, 0);
       beam.addColorStop(0, "rgba(253, 224, 71, 0.42)");
