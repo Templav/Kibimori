@@ -6,6 +6,17 @@
   <title>Suncrest Isle — Living Island Sandbox</title>
   <link rel="stylesheet" href="./src/styles/kibimori.css" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23206a62'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <style id="g8-styles">
+    #touch-controls { position: fixed; left: 14px; right: 14px; bottom: 14px; z-index: 90; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+    #touch-controls.visible { display: flex; }
+    .dpad-grid { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; pointer-events: auto; }
+    .dpad-btn { border: 2px solid #273437; border-radius: 12px; background: rgba(255,248,235,0.92); color: #1e292b; font-weight: 900; font-size: 1.05rem; cursor: pointer; touch-action: none; user-select: none; }
+    .dpad-btn:active { background: #f5c518; transform: scale(0.95); }
+    .touch-act-btn { pointer-events: auto; width: 74px; height: 74px; border-radius: 999px; border: 3px solid #273437; background: #206a62; color: #fff; font-weight: 900; font-size: 0.9rem; box-shadow: 0 4px 12px rgba(0,0,0,0.25); cursor: pointer; touch-action: none; user-select: none; }
+    .touch-act-btn:active { background: #f5c518; color: #1e292b; transform: scale(0.95); }
+    .g8-utility-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 8px; }
+    @media (hover: none) and (pointer: coarse) { #touch-controls { display: flex; } }
+  </style>
 </head>
 <body>
   <header class="top-hud">
@@ -189,5 +200,12 @@
 
   <div id="context-modal" class="modal-backdrop"><div class="modal-card" id="context-modal-body"></div></div>
   <script type="module" src="./src/main.js"></script>
+  <div id="touch-controls" aria-label="Touch Controls">
+    <div class="dpad-grid">
+      <div></div><button class="dpad-btn" data-vkey="KeyW" aria-label="Up">▲</button><div></div>
+      <button class="dpad-btn" data-vkey="KeyA" aria-label="Left">◀</button><button class="dpad-btn" data-vkey="KeyS" aria-label="Down">▼</button><button class="dpad-btn" data-vkey="KeyD" aria-label="Right">▶</button>
+    </div>
+    <button id="btn-touch-action" class="touch-act-btn">ACT<br/>[E]</button>
+  </div>
 </body>
 </html>

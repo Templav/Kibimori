@@ -1601,3 +1601,122 @@ renderAllUI();
 renderStudioControls();
 if (!game.state.modeChosen) openModeModal();
 requestAnimationFrame(loop);
+
+// ============================================================
+// GROUND 8: CHARTER RANKS, AMBIENT AUDIO, GUIDE & TOUCH PAD
+// ============================================================
+const CHARTER_RANKS = [
+  { id: 1, title: "Coastal Settler",    minPts: 0,   badge: "🌱" },
+  { id: 2, title: "Harbor Steward",     minPts: 35,  badge: "⚓" },
+  { id: 3, title: "Artisan Governor",   minPts: 80,  badge: "🏛️" },
+  { id: 4, title: "Maritime Sovereign", minPts: 140, badge: "👑" },
+  { id: 5, title: "Golden Isle Legend", minPts: 220, badge: "🌟" },
+];
+
+function computeCharterScore(st) {
+  const eraPts = (st.civ?.eraScore || 0) * 2;
+  const distPts = Object.keys(st.civ?.plots || {}).length * 14;
+  const archPts = game.getArchivistCount ? game.getArchivistCount() * 12 : 0;
+  const bistroPts = Math.min(40, Math.floor((st.bistro?.rep || 0) / 3));
+  const rib = st.derby?.ribbons || { gold: 0, silver: 0, bronze: 0 };
+  const derbyPts = (rib.gold || 0) * 14 + (rib.silver || 0) * 8 + (rib.bronze || 0) * 5;
+  const heart3Count = Object.values(st.economy?.locals || {}).filter((l) => (l.affinity || 0) >= 60).length;
+  const bondPts = heart3Count * 12;
+  const wsPts = Object.values(st.workshop || {}).filter(Boolean).length * 8;
+  const total = eraPts + distPts + archPts + bistroPts + derbyPts + bondPts + wsPts;
+  let rank = CHARTER_RANKS[0];
+  for (const r of CHARTER_RANKS) { if (total >= r.minPts) rank = r; }
+  const next = CHARTER_RANKS.find((r) => r.minPts > total) || null;
+  return { total, rank, next, breakdown: { eraPts, distPts, archPts, bistroPts, derbyPts, bondPts, wsPts } };
+}
+
+function openCharterModal() {
+  const st = game.state;
+  const cs = computeCharterScore(st);
+  const b = cs.breakdown;
+  const modeBadge = st.mode === 'creative' ? '🎨 Creative Charter' : '🧭 Survival Charter';
+  const nextTxt = cs.next ? ('Next Rank: ' + cs.next.badge + ' ' + cs.next.title + ' (' + (cs.next.minPts - cs.total) + ' pts away)') : 'Maximum Charter Rank Achieved!';
+  const html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">' + cs.rank.badge + ' ' + cs.rank.title + '</h2><button class="icon-btn secondary" id="ch-close">✕</button></div>' +
+    '<div style="margin:6px 0 10px;"><span class="stat-pill">' + modeBadge + '</span> <span class="stat-pill">Charter Score: <b>' + cs.total + '</b></span></div>' +
+    '<p style="font-size:0.82rem;color:var(--ink-soft);margin-top:0;">' + nextTxt + '</p>' +
+    '<div class="card" style="font-size:0.82rem;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">' +
+    '<div>🏛️ Era Score: <b>+' + b.eraPts + '</b></div>' +
+    '<div>🏗️ Districts: <b>+' + b.distPts + '</b></div>' +
+    '<div>🦴 Archivist Wing: <b>+' + b.archPts + '</b></div>' +
+    '<div>🍲 Bistro Rep: <b>+' + b.bistroPts + '</b></div>' +
+    '<div>🏇 Derby Ribbons: <b>+' + b.derbyPts + '</b></div>' +
+    '<div>❤️ 3-Heart Locals: <b>+' + b.bondPts + '</b></div>' +
+    '<div>🔨 Workshop Gear: <b>+' + b.wsPts + '</b></div>' +
+    '</div>' +
+    '<button id="ch-ok" class="btn green">Back to Suncrest Isle</button>';
+  openModal(html, (m) => {
+    m.querySelector("#ch-close").onclick = closeModal;
+    m.querySelector("#ch-ok").onclick = closeModal;
+  });
+}
+
+function openReferenceGuideModal() {
+  const html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">📖 Suncrest Keybinds & Recipe Guide</h2><button class="icon-btn secondary" id="rg-close">✕</button></div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>⌨️ Controls</b><br/>• <b>Island:</b> WASD / Arrows or Tap · Shift = Sprint · E / Space = Interact, Fish, or Align Lighthouse.<br/>• <b>Bistro:</b> WASD / Arrows or Tap · Hold E / Space to chop · P2: Arrows + Enter.</div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>🍲 Bistro Recipes</b><br/>• <b>Golden Melt:</b> Sliced Bread + Cheese<br/>• <b>Harbor Chowder:</b> Boiled Fish + Herb<br/>• <b>Berry Tart:</b> Cut Berry + Cream<br/>• <b>Berry Compote:</b> Berry Jam (Boil Berry) + Sliced Bread</div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>🌊 Island Schedules</b><br/>• <b>Low Tide Sandbar:</b> 06:00–11:30 & 17:30–20:30 (west of Harbor Pier)<br/>• <b>Lighthouse Night Shift:</b> 17:00+ (SE headland) → +15% Trade & Dawn Beach Salvage<br/>• <b>Traveling Merchant Barge:</b> Docks every 3rd day (Days 3, 6, 9…) east of Harbor Pier</div>' +
+    '<button id="rg-ok" class="btn green">Got it!</button>';
+  openModal(html, (m) => {
+    m.querySelector("#rg-close").onclick = closeModal;
+    m.querySelector("#rg-ok").onclick = closeModal;
+  });
+}
+
+function initGround8Controls() {
+  const strip = document.getElementById("tab-strip");
+  if (strip && !document.getElementById("g8-utility-bar")) {
+    const bar = document.createElement("div");
+    bar.id = "g8-utility-bar";
+    bar.className = "g8-utility-bar";
+    bar.innerHTML = '<button id="btn-g8-charter" class="btn gold" style="padding:4px 9px;font-size:0.78rem;">🏅 Charter Rank</button>' +
+      '<button id="btn-g8-guide" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">📖 Recipes & Keys</button>' +
+      '<button id="btn-g8-waves" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">🌊 Waves: OFF</button>' +
+      '<button id="btn-g8-mute" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">🔊 Audio: ON</button>' +
+      '<button id="btn-g8-touch" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">📱 Touch Pad</button>';
+    strip.insertAdjacentElement('afterend', bar);
+
+    document.getElementById("btn-g8-charter").onclick = () => openCharterModal();
+    document.getElementById("btn-g8-guide").onclick = () => openReferenceGuideModal();
+    document.getElementById("btn-g8-waves").onclick = (e) => {
+      const on = audio.toggleAmbient();
+      e.target.textContent = on ? "🌊 Waves: ON" : "🌊 Waves: OFF";
+      e.target.className = on ? "btn green" : "btn ghost";
+    };
+    document.getElementById("btn-g8-mute").onclick = (e) => {
+      const muted = audio.toggleMute();
+      e.target.textContent = muted ? "🔇 Audio: MUTED" : "🔊 Audio: ON";
+      if (muted) { const wb = document.getElementById("btn-g8-waves"); if (wb) { wb.textContent = "🌊 Waves: OFF"; wb.className = "btn ghost"; } }
+    };
+    document.getElementById("btn-g8-touch").onclick = () => {
+      document.getElementById("touch-controls")?.classList.toggle("visible");
+    };
+  }
+
+  // Wire virtual D-Pad & Action button to both Island and Bistro engines
+  document.querySelectorAll("[data-vkey]").forEach((btn) => {
+    const code = btn.dataset.vkey;
+    const press = (ev) => { ev.preventDefault(); islandEngine.keys.add(code); lunchEngine.keys.add(code); };
+    const release = (ev) => { ev.preventDefault(); islandEngine.keys.delete(code); lunchEngine.keys.delete(code); };
+    btn.addEventListener("pointerdown", press);
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointerleave", release);
+    btn.addEventListener("pointercancel", release);
+  });
+  const actBtn = document.getElementById("btn-touch-action");
+  if (actBtn) {
+    actBtn.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      if (activeTab === "island") islandEngine.triggerNearestInteract();
+      else if (activeTab === "activities" && activeAct === "lunch") { lunchEngine.keys.add("KeyE"); lunchEngine.interactChef(lunchEngine.chefs[0]); }
+    });
+    const relAct = () => lunchEngine.keys.delete('KeyE');
+    actBtn.addEventListener("pointerup", relAct);
+    actBtn.addEventListener("pointercancel", relAct);
+  }
+}
+initGround8Controls();

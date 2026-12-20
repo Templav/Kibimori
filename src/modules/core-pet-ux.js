@@ -1,6 +1,9 @@
 ﻿// src/modules/core-pet-ux.js
 export class AudioEngine {
-  constructor() { this.ctx = null; this.muted = false; this.noiseBuffer = null; }
+  constructor() {
+    this.muted = false;
+    this.ambientOn = false;
+    this._ambNode = null; this.ctx = null; this.muted = false; this.noiseBuffer = null; }
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -39,6 +42,68 @@ export class AudioEngine {
   gateOpen() { this._tone({ type: "square", startFreq: 320, endFreq: 140, dur: 0.12, vol: 0.16 }); }
   skillProc() { [587.33, 880, 1174.66].forEach((f, i) => this._tone({ type: "triangle", startFreq: f, endFreq: f * 1.04, dur: 0.18, vol: 0.14, delay: i * 0.05 })); }
   fanfare() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone({ type: "triangle", startFreq: f, endFreq: f, dur: 0.28, vol: 0.14, delay: i * 0.09 })); }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted && this.ambientOn) this.stopAmbient();
+    return this.muted;
+  }
+
+  toggleAmbient() {
+    if (this.ambientOn) { this.stopAmbient(); return false; }
+    this.muted = false;
+    this.startAmbient();
+    return this.ambientOn;
+  }
+
+  startAmbient() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this.ctx) this.ctx = new AC();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.stopAmbient();
+      const ctx = this.ctx;
+      const len = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 2.4;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.045;
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.value = 0.14;
+      lfoGain.gain.value = 0.028;
+      lfo.connect(lfoGain);
+      lfoGain.connect(gain.gain);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      lfo.start();
+      this._ambNode = { src, lfo, gain };
+      this.ambientOn = true;
+    } catch {}
+  }
+
+  stopAmbient() {
+    if (this._ambNode) {
+      try { this._ambNode.src.stop(); this._ambNode.lfo.stop(); } catch {}
+      this._ambNode = null;
+    }
+    this.ambientOn = false;
+  }
 }
 
 export class TutorialManager {
