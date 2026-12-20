@@ -10,7 +10,7 @@ import { OvercookedLunchEngine, BISTRO_UPGRADES } from "./modules/overcooked-lun
 import { CasinoDenController } from "./modules/casino-den.js";
 import { createDefaultCustomRig, SkeletonRigRenderer, SpriteDrawController } from "./modules/rig-draw-studio.js";
 import { TOOL_TIERS, FOODS, PIP_ROLES, PIP_DIET_TRAITS, WORKSHOP_RECIPES, rollFishCatch } from "./modules/progression-sandbox.js";
-import { UmaDerbyEngine } from "./modules/uma-race-engine.js";
+import { UmaDerbyEngine, DERBY_FEED_BUFFS } from "./modules/uma-race-engine.js";
 
 const SAVE_KEY = "suncrest_isle_v5";
 const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
@@ -48,6 +48,8 @@ function createInitialState(mode = "survival") {
     tidePools: [],
     townBoard: createDailyBulletin(1),
     lighthouse: { litToday: false, tradeBuffActive: false, shipsGuided: 0, salvageSpots: [] },
+    derby: { enterPip: true, ribbons: { gold: 0, silver: 0, bronze: 0 }, racesRun: 0 },
+    casino: { tokens: creative ? 200 : 15, vault: creative ? { sponsor_banner: true, lucky_dice: true, velvet_lantern: true } : {} },
     woodChops: 0, oreMines: 0, fishCatches: 0, nodes: [],
   };
 }
@@ -78,6 +80,8 @@ class SuncrestGame {
         tidePools: Array.isArray(p.tidePools) ? p.tidePools : [],
         townBoard: p.townBoard?.supply ? p.townBoard : createDailyBulletin(p.day || 1),
         lighthouse: { ...base.lighthouse, ...(p.lighthouse || {}), salvageSpots: Array.isArray(p.lighthouse?.salvageSpots) ? p.lighthouse.salvageSpots : [] },
+        derby: { ...base.derby, ...(p.derby || {}), ribbons: { ...base.derby.ribbons, ...(p.derby?.ribbons || {}) } },
+        casino: { ...base.casino, ...(p.casino || {}), vault: { ...base.casino.vault, ...(p.casino?.vault || {}) } },
         civ: { ...base.civ, ...(p.civ || {}) },
         economy: { ...base.economy, ...(p.economy || {}) },
         sporeFarm: { ...base.sporeFarm, ...(p.sporeFarm || {}) },
@@ -666,11 +670,52 @@ lunchEngine.setContext({
   usePantry: game.state.bistro?.usePantry !== false,
 });
 
-const derby = new UmaDerbyEngine(document.getElementById("derby-canvas"), audio, ({ order, payout }) => {
-  if (payout > 0) toast(`Derby Winner ${order[0].name}! Won +🪙${game.awardPrize(payout, "racing", 28)}!`);
-  else { game.awardSkill("racing", 10); game.saveLocal(); toast(`Derby finished! 1st: ${order[0].name}.`); }
+function buildCompanionDerbySpec() {
+  const st = game.state;
+  return {
+    enabled: Boolean(st.derby?.enterPip),
+    name: st.custom?.pet?.name || "Pip",
+    color: st.custom?.pet?.primaryColor || "#206a62",
+    racingLv: st.skills?.racing?.level || 1,
+    athleticsLv: st.skills?.athletics?.level || 1,
+    happiness: st.pet?.happiness ?? 80,
+    dietTrait: st.pipDiet?.activeTrait || null,
+  };
+}
+
+const derby = new UmaDerbyEngine(document.getElementById("derby-canvas"), audio, ({ order, payout, companionRank }) => {
+  const st = game.state;
+  st.derby.racesRun = (st.derby.racesRun || 0) + 1;
+  const perks = game.getVillagerPerks();
+  const boostedPayout = Math.round(payout * perks.derbyPayMult);
+  let ribbonNote = "";
+
+  if (companionRank === 1) {
+    st.derby.ribbons.gold += 1;
+    st.civ.eraScore = (st.civ.eraScore || 0) + 6;
+    st.pet.happiness = Math.min(100, (st.pet.happiness || 75) + 18);
+    ribbonNote = " · 🥇 GOLD RIBBON (+6 Era Score, Track Stride unlocked)!";
+  } else if (companionRank === 2) {
+    st.derby.ribbons.silver += 1;
+    st.civ.eraScore = (st.civ.eraScore || 0) + 3;
+    ribbonNote = " · 🥈 Silver Ribbon (+3 Era Score)!";
+  } else if (companionRank === 3) {
+    st.derby.ribbons.bronze += 1;
+    st.civ.eraScore = (st.civ.eraScore || 0) + 2;
+    ribbonNote = " · 🥉 Bronze Ribbon (+2 Era Score)!";
+  }
+
+  if (boostedPayout > 0) {
+    const won = game.awardPrize(boostedPayout, "racing", 28);
+    toast(`Derby Winner ${order[0].name}! Won +🪙${won}${perks.derbyPayMult > 1 ? " (Mira +15%)" : ""}!${ribbonNote}`);
+  } else {
+    game.awardSkill("racing", companionRank > 0 && companionRank <= 3 ? 22 : 12);
+    game.saveLocal();
+    toast(`Derby finished! 1st: ${order[0].name}.${ribbonNote}`);
+  }
   renderDerbyUI();
 });
+derby.resetCard(buildCompanionDerbySpec());
 
 const casino = new CasinoDenController(document.getElementById("casino-mount"), game, audio);
 
@@ -1344,19 +1389,88 @@ document.getElementById("btn-lunch-p2").onclick = () => lunchEngine.setTeamMode(
 renderBistroPanel();
 
 function renderDerbyUI() {
+  const st = game.state;
   const panel = document.getElementById("derby-bet-panel");
+  const rib = st.derby?.ribbons || { gold: 0, silver: 0, bronze: 0 };
+  const totalRibbons = (rib.gold || 0) + (rib.silver || 0) + (rib.bronze || 0);
+  const miraAff = st.economy?.locals?.mira?.affinity || 0;
+  const scoutTip = miraAff >= 40 ? derby.getScoutTip() : "";
   const opts = derby.runners.map((r) => `<option value="${r.id}">#${r.gate} ${r.name} (${r.winOdds}x)</option>`).join("");
-  panel.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;"><span class="stat-pill">Turf: ${derby.going.name}</span><select id="bet-type"><option value="win">Win</option><option value="place">Place</option><option value="exacta">Exacta</option></select><select id="bet-p1">${opts}</select><select id="bet-p2" style="display:none;">${opts}</select><input id="bet-stake" type="number" value="30" style="width:76px;" /><button id="btn-run-derby" class="btn green">${derby.phase === "finished" ? "Next Race" : "🏁 Bet & Start"}</button></div>`;
-  const bt = document.getElementById("bet-type"); bt.onchange = () => { document.getElementById("bet-p2").style.display = bt.value === "exacta" ? "inline-block" : "none"; };
+  const feedOpts = Object.values(DERBY_FEED_BUFFS).map((f) => {
+    const qty = st.inventory[f.id] || 0;
+    return `<option value="${f.id}" ${qty <= 0 && st.mode !== "creative" ? "disabled" : ""}>${f.icon} ${f.name} (${qty}) — ${f.desc}</option>`;
+  }).join("");
+
+  panel.innerHTML = `
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+        <span class="stat-pill">Turf: <b>${derby.going.name}</b></span>
+        <span class="stat-pill">Ribbons: 🥇${rib.gold} 🥈${rib.silver} 🥉${rib.bronze}</span>
+        ${rib.gold >= 1 ? `<span class="stat-pill" style="background:#fef3c7;">⚡ Track Stride (+8% Island Speed)</span>` : ""}
+        ${totalRibbons >= 3 ? `<span class="stat-pill" style="background:#dcfce7;">💨 Champion's Lung (-15% Walk Drain)</span>` : ""}
+      </div>
+      <button id="btn-toggle-pip-race" class="btn ${st.derby.enterPip ? "green" : "ghost"}" ${derby.phase === "racing" ? "disabled" : ""}>${st.derby.enterPip ? `🐾 ${st.custom.pet.name} Entered (Gate 8)` : `Enter ${st.custom.pet.name} in Gate 8`}</button>
+    </div>
+    ${scoutTip ? `<div style="font-size:0.78rem; background:#e0f2fe; border:1px solid #38bdf8; border-radius:8px; padding:6px 10px; margin-bottom:8px;"><b>🔭 Mira's Paddock Tip (Heart 2+):</b> ${scoutTip}</div>` : `<div style="font-size:0.75rem; color:var(--ink-soft); margin-bottom:8px;">Tip: Reach 2 Hearts with Mira to unlock Paddock Form scouting (3 Hearts for +15% Derby payouts).</div>`}
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--border);">
+      <span style="font-size:0.78rem; font-weight:800; color:var(--teal-dark);">🥕 Pre-Race Feed:</span>
+      <select id="feed-runner">${opts}</select>
+      <select id="feed-item">${feedOpts}</select>
+      <button id="btn-feed-runner" class="btn gold" ${derby.phase !== "betting" ? "disabled" : ""}>Feed Runner</button>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <select id="bet-type"><option value="win">Win</option><option value="place">Place</option><option value="exacta">Exacta</option></select>
+      <select id="bet-p1">${opts}</select>
+      <select id="bet-p2" style="display:none;">${opts}</select>
+      <input id="bet-stake" type="number" value="30" min="10" style="width:76px;" />
+      <button id="btn-run-derby" class="btn green">${derby.phase === "finished" ? "Next Race" : "🏁 Bet & Start"}</button>
+    </div>
+  `;
+
+  if (st.derby.enterPip) {
+    const fr = document.getElementById("feed-runner");
+    const bp1 = document.getElementById("bet-p1");
+    if (fr) fr.value = "pip_entry";
+    if (bp1) bp1.value = "pip_entry";
+  }
+
+  document.getElementById("btn-toggle-pip-race").onclick = () => {
+    if (derby.phase === "racing") return;
+    st.derby.enterPip = !st.derby.enterPip;
+    derby.resetCard(buildCompanionDerbySpec());
+    game.saveLocal();
+    renderDerbyUI();
+  };
+
+  document.getElementById("btn-feed-runner").onclick = () => {
+    const rid = document.getElementById("feed-runner").value;
+    const fkey = document.getElementById("feed-item").value;
+    if (!fkey) return;
+    if (st.mode !== "creative" && (st.inventory[fkey] || 0) <= 0) {
+      toast("Out of that feed! Mix Derby Super-Feed at Eco-Farm or cook Chowder.");
+      return;
+    }
+    const res = derby.feedRunner(rid, fkey);
+    if (res.ok) {
+      if (st.mode !== "creative") st.inventory[fkey] -= 1;
+      game.saveLocal();
+    }
+    toast(res.msg);
+    renderDerbyUI();
+  };
+
+  const bt = document.getElementById("bet-type");
+  bt.onchange = () => { document.getElementById("bet-p2").style.display = bt.value === "exacta" ? "inline-block" : "none"; };
   document.getElementById("btn-run-derby").onclick = () => {
-    if (derby.phase === "finished") { derby.resetCard(); renderDerbyUI(); return; }
+    if (derby.phase === "finished") { derby.resetCard(buildCompanionDerbySpec()); renderDerbyUI(); return; }
     if (derby.phase === "racing") return;
     const stake = Math.max(10, Number(document.getElementById("bet-stake").value) || 10);
     if (game.state.coins < stake) { alert("Not enough coins!"); return; }
     game.state.coins -= stake; game.saveLocal();
     derby.startRace({ type: bt.value, pick1: document.getElementById("bet-p1").value, pick2: document.getElementById("bet-p2").value, stake });
   };
-  document.getElementById("derby-roster").innerHTML = derby.runners.map((r) => `<div class="card" style="border-left:5px solid ${r.color};"><b>#${r.gate} ${r.name}</b> ${r.mood.badge} <span style="float:right; font-weight:800;">${r.winOdds}x</span><div style="font-size:0.76rem; color:var(--ink-soft);">${r.style} · ${r.skill.name}</div><div style="font-size:0.74rem;">SPD ${r.speed} · STA ${r.stamina} · PWR ${r.power} · GUT ${r.guts} · WIT ${r.wit}</div></div>`).join("");
+
+  document.getElementById("derby-roster").innerHTML = derby.runners.map((r) => `<div class="card" style="border-left:5px solid ${r.color}; ${r.isCompanion ? "background:#f0fdf4;" : ""}"><b>#${r.gate} ${r.name}</b> ${r.mood.badge} <span style="float:right; font-weight:800;">${r.winOdds}x</span><div style="font-size:0.76rem; color:var(--ink-soft);">${r.style} · ${r.skill.name}${r.fedWith ? ` · <b>Fed: ${r.fedWith}</b>` : ""}</div><div style="font-size:0.74rem;">SPD ${r.speed} · STA ${r.stamina} · PWR ${r.power} · GUT ${r.guts} · WIT ${r.wit}</div></div>`).join("");
 }
 
 document.getElementById("btn-export-save").onclick = () => {

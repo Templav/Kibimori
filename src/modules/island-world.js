@@ -256,7 +256,8 @@ export class LivingIslandEngine {
     let dx = this.fishing.active ? 0 : ((this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0));
     let dy = this.fishing.active ? 0 : ((this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0));
     const dietMult = this.game.state.pipDiet?.activeTrait === "energetic" ? 1.14 : 1.0;
-    const speed = (this.keys.has("ShiftLeft") ? 295 : 210) * dietMult;
+    const strideMult = (this.game.state.derby?.ribbons?.gold || 0) >= 1 ? 1.08 : 1.0;
+    const speed = (this.keys.has("ShiftLeft") ? 295 : 210) * dietMult * strideMult;
 
     if (dx || dy) {
       this.player.tx = null; this.pendingAutoInteract = null;
@@ -521,7 +522,13 @@ export class LivingIslandEngine {
           ctx.fillStyle = "#1e292b"; ctx.font = "10px sans-serif"; ctx.fillText(n.bubble, n.x, n.y - 65);
         }
       }})),
-      { y: this.pet.y, draw: () => PetRendererV2.draw(ctx, this.pet.x, this.pet.y, st.custom.pet, { state: this.pet.animState, t: this.t, hunger: st.pet.hunger, scale: 0.62 }) },
+      { y: this.pet.y, draw: () => {
+        PetRendererV2.draw(ctx, this.pet.x, this.pet.y, st.custom.pet, { state: this.pet.animState, t: this.t, hunger: st.pet.hunger, scale: 0.62 });
+        if ((st.derby?.ribbons?.gold || 0) >= 1) {
+          ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("🥇", this.pet.x + 18, this.pet.y - 26);
+        }
+      }},
       { y: this.player.y, draw: () => {
         if (st.customRig?.enabled) SkeletonRigRenderer.draw(ctx, this.player.x, this.player.y, st.customRig, { clip: this.player.moving ? "walk" : "idle", t: this.t, facing: this.player.facing, scale: 1.05 });
         else PlayerAvatarRenderer.draw(ctx, this.player.x, this.player.y, st.custom.player, { moving: this.player.moving, facing: this.player.facing, t: this.t, scale: 1.05 });

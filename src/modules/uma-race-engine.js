@@ -1,5 +1,12 @@
 ﻿// src/modules/uma-race-engine.js
 
+export const DERBY_FEED_BUFFS = {
+  derbyFeed: { id: "derbyFeed", name: "Derby Super-Feed", icon: "🐎", speed: 8, stamina: 8, power: 6, guts: 4, wit: 4, minMood: 3, desc: "+8 SPD, +8 STA, +6 PWR & Sharp+ mood." },
+  chowder:   { id: "chowder",   name: "Coastal Chowder",  icon: "🍲", speed: 2, stamina: 12, power: 5, guts: 7, wit: 0, minMood: 2, desc: "+12 STA, +7 GUT (ideal for Yielding/Soft turf)." },
+  sandwich:  { id: "sandwich",  name: "Harbor Club",      icon: "🥪", speed: 4, stamina: 4, power: 6, guts: 4, wit: 8, minMood: 2, desc: "+8 WIT, +6 PWR (higher skill activation)." },
+  berry:     { id: "berry",     name: "Wild Berry",       icon: "🍓", speed: 8, stamina: 0, power: 2, guts: 2, wit: 4, minMood: 2, desc: "+8 SPD burst (great on Firm Turf)." },
+};
+
 const MOODS = [
   { name: "Off-Form", mult: 0.93, badge: "😞" },
   { name: "Tense",    mult: 0.97, badge: "😕" },
@@ -23,7 +30,7 @@ const ROSTER = [
   { id: "r5", name: "Storm Velvet",   color: "#64748b", style: "Late",  speed: 88, stamina: 82, power: 88, guts: 84, wit: 76, skill: { name: "Homestretch Haste", type: "speed", phase: 0.74 } },
   { id: "r6", name: "Bramble Star",   color: "#8b5cf6", style: "Late",  speed: 80, stamina: 88, power: 83, guts: 92, wit: 78, skill: { name: "Iron Will",         type: "guts",  phase: 0.66 } },
   { id: "r7", name: "Crimson Gale",   color: "#ef4444", style: "Front", speed: 84, stamina: 80, power: 82, guts: 82, wit: 79, skill: { name: "Starlight Finale",  type: "speed", phase: 0.62 } },
-  { id: "r8", name: "Midnight Drift", color: "#0d9488", style: "End",   speed: 90, stamina: 76, power: 89, guts: 77, wit: 80, skill: { name: "Shadow Break",      type: "speed", phase: 0.7 } },
+  { id: "r8", name: "Midnight Drift", color: "#0d9488", style: "End",   speed: 90, stamina: 76, power: 89, guts: 77, wit: 80, skill: { name: "Shadow Break",      type: "speed", phase: 0.70 } },
 ];
 
 export class UmaDerbyEngine {
@@ -33,32 +40,96 @@ export class UmaDerbyEngine {
     this.audio = audio;
     this.onRaceFinish = onRaceFinish;
     this.distance = 1600;
+    this.companionEntry = null;
     this.resetCard();
   }
 
-  resetCard() {
+  recalcOdds() {
+    for (const r of this.runners) {
+      r.rating = (r.speed * 0.32 + r.stamina * 0.25 + r.power * 0.19 + r.guts * 0.12 + r.wit * 0.12) * r.mood.mult;
+    }
+    const weights = this.runners.map((r) => Math.exp((r.rating - 80) * 0.15));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    this.runners.forEach((r, i) => {
+      r.winOdds = Math.max(1.6, Math.min(26, Number((0.92 / (weights[i] / totalW)).toFixed(1))));
+      r.placeOdds = Math.max(1.2, Number((1 + (r.winOdds - 1) * 0.36).toFixed(1)));
+    });
+  }
+
+  resetCard(companionSpec = this.companionEntry) {
+    this.companionEntry = companionSpec || null;
     this.phase = "betting";
     this.time = 0;
     this.going = GOING_TYPES[Math.floor(Math.random() * GOING_TYPES.length)];
-    this.commentary = `Track Going: ${this.going.name} — Inspect form & moods, place your bet, and start!`;
+    this.commentary = `Track Going: ${this.going.name} — Feed a runner, inspect moods, place your bet, and start!`;
     this.cutIn = { text: "", color: "#fff", timer: 0 };
     this.bet = null;
 
-    const raw = ROSTER.map((tpl, idx) => {
-      const mood = MOODS[Math.floor(Math.random() * MOODS.length)];
-      // Realistic day-of-race hidden form variance makes longshots capable of true upsets
+    const field = ROSTER.map((r) => ({ ...r }));
+    if (this.companionEntry?.enabled) {
+      const c = this.companionEntry;
+      const trait = c.dietTrait;
+      const skillBonus = Math.min(14, ((c.racingLv || 1) - 1) * 2 + ((c.athleticsLv || 1) - 1) * 2);
+      const happyBonus = Math.round(((c.happiness ?? 80) - 50) * 0.12);
+      field[7] = {
+        id: "pip_entry",
+        isCompanion: true,
+        name: `${c.name || "Pip"} ★`,
+        color: c.color || "#206a62",
+        style: trait === "energetic" ? "Front" : trait === "sturdy" ? "Pace" : "Late",
+        speed:   Math.min(99, 77 + skillBonus + (trait === "energetic" ? 8 : 2) + happyBonus),
+        stamina: Math.min(99, 76 + skillBonus + (trait === "sturdy" ? 10 : 2) + happyBonus),
+        power:   Math.min(99, 75 + skillBonus + (trait === "sturdy" ? 6 : 3)),
+        guts:    Math.min(99, 78 + skillBonus + (trait === "social" ? 7 : 3)),
+        wit:     Math.min(99, 78 + skillBonus + (trait === "social" ? 9 : 2)),
+        skill: { name: "Island Spirit", type: "speed", phase: 0.64 },
+      };
+    }
+
+    this.runners = field.map((tpl, idx) => {
+      const moodIdx = tpl.isCompanion && (this.companionEntry?.happiness ?? 80) >= 85
+        ? Math.max(2, Math.floor(Math.random() * MOODS.length))
+        : Math.floor(Math.random() * MOODS.length);
+      const mood = MOODS[moodIdx];
       const raceDayForm = 0.94 + Math.random() * 0.13;
-      const rating = (tpl.speed * 0.32 + tpl.stamina * 0.25 + tpl.power * 0.19 + tpl.guts * 0.12 + tpl.wit * 0.12) * mood.mult;
-      return { ...tpl, gate: idx + 1, lane: idx, targetLane: idx, mood, raceDayForm, rating, pos: 0, vel: 0, staminaLeft: 100, skillUsed: false, skillTimer: 0, surgeTimer: 0, dueling: false, finishedAt: null };
+      return {
+        ...tpl, gate: idx + 1, lane: idx, targetLane: idx,
+        mood, moodIdx, raceDayForm, fedWith: null,
+        pos: 0, vel: 0, staminaLeft: 100,
+        skillUsed: false, skillTimer: 0, surgeTimer: 0, dueling: false, finishedAt: null,
+      };
     });
 
-    const weights = raw.map((r) => Math.exp((r.rating - 80) * 0.16));
-    const totalW = weights.reduce((a, b) => a + b, 0);
-    this.runners = raw.map((r, i) => {
-      const winOdds = Math.max(1.6, Math.min(26, Number((0.92 / (weights[i] / totalW)).toFixed(1))));
-      const placeOdds = Math.max(1.2, Number((1 + (winOdds - 1) * 0.36).toFixed(1)));
-      return { ...r, winOdds, placeOdds };
-    });
+    this.recalcOdds();
+  }
+
+  feedRunner(runnerId, feedKey) {
+    if (this.phase !== "betting") return { ok: false, msg: "Wait until the next race card!" };
+    const buff = DERBY_FEED_BUFFS[feedKey];
+    const runner = this.runners.find((r) => r.id === runnerId);
+    if (!buff || !runner) return { ok: false, msg: "Invalid runner or feed." };
+    if (runner.fedWith) return { ok: false, msg: `${runner.name} already ate ${runner.fedWith} before this race!` };
+
+    runner.speed = Math.min(99, runner.speed + buff.speed);
+    runner.stamina = Math.min(99, runner.stamina + buff.stamina);
+    runner.power = Math.min(99, runner.power + buff.power);
+    runner.guts = Math.min(99, runner.guts + buff.guts);
+    runner.wit = Math.min(99, runner.wit + buff.wit);
+    if (runner.moodIdx < buff.minMood) {
+      runner.moodIdx = buff.minMood;
+      runner.mood = MOODS[buff.minMood];
+    }
+    runner.raceDayForm = Math.min(1.10, runner.raceDayForm + 0.03);
+    runner.fedWith = `${buff.icon} ${buff.name}`;
+    this.recalcOdds();
+    this.audio?.petVoice?.(1.1, true);
+    this.commentary = `Paddock Prep: ${runner.name} enjoyed ${buff.icon} ${buff.name} and looks primed!`;
+    return { ok: true, msg: `Fed ${buff.icon} ${buff.name} to ${runner.name}!` };
+  }
+
+  getScoutTip() {
+    const best = [...this.runners].sort((a, b) => (b.raceDayForm * b.mood.mult) - (a.raceDayForm * a.mood.mult))[0];
+    return best ? `#${best.gate} ${best.name} (${best.mood.badge} peaking stride in warmups!)` : "";
   }
 
   startRace(bet) {
@@ -104,12 +175,10 @@ export class UmaDerbyEngine {
       if (r.finishedAt !== null) continue;
       const pct = Math.max(0, r.pos / this.distance);
 
-      // Traffic / boxed-in realistic check
       const boxed = this.runners.find((o) => o.id !== r.id && Math.abs(o.lane - r.lane) < 0.5 && o.pos > r.pos && o.pos - r.pos < 24);
       if (boxed) r.targetLane = Math.max(0, Math.min(7, r.lane + (r.lane > 3 ? -1 : 1)));
       r.lane += (r.targetLane - r.lane) * Math.min(1, dt * (2.4 + r.power * 0.02));
 
-      // Random mid-race adrenaline surge for unpredictability
       if (r.surgeTimer > 0) r.surgeTimer -= dt;
       else if (Math.random() < 0.008 * dt * 60) r.surgeTimer = 1.6;
 
@@ -147,9 +216,10 @@ export class UmaDerbyEngine {
       this.phase = "finished";
       const finalOrder = this.standings();
       const payout = this.resolveBet(finalOrder);
+      const compRank = finalOrder.findIndex((r) => r.isCompanion) + 1; // 1..8 or 0 if not entered
       this.commentary = `PHOTO FINISH! 1st: ${finalOrder[0].name} · 2nd: ${finalOrder[1].name} · 3rd: ${finalOrder[2].name}`;
       this.audio?.fanfare();
-      this.onRaceFinish?.({ order: finalOrder, payout, bet: this.bet });
+      this.onRaceFinish?.({ order: finalOrder, payout, bet: this.bet, companionRank: compRank });
     }
   }
 
@@ -196,15 +266,15 @@ export class UmaDerbyEngine {
         ctx.beginPath(); ctx.ellipse(sx - 12, sy, 34, 14, 0, 0, Math.PI * 2); ctx.fill();
       }
       const stride = this.phase === "racing" ? Math.sin(this.time * 16 + r.gate) * 3.2 : 0;
-      ctx.fillStyle = r.color; ctx.strokeStyle = "#1e292b"; ctx.lineWidth = 2.5;
+      ctx.fillStyle = r.color; ctx.strokeStyle = r.isCompanion ? "#fde047" : "#1e292b"; ctx.lineWidth = r.isCompanion ? 3.5 : 2.5;
       ctx.beginPath(); ctx.ellipse(sx, sy + stride, 16, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText(String(r.gate), sx, sy + stride + 4);
-      ctx.fillStyle = "rgba(0,0,0,0.68)"; ctx.fillRect(sx - 36, sy - 23, 72, 12);
-      ctx.fillStyle = "#fff"; ctx.font = "bold 9px sans-serif"; ctx.fillText(r.name.split(" ")[0], sx, sy - 14);
+      ctx.fillStyle = r.isCompanion ? "rgba(32,106,98,0.9)" : "rgba(0,0,0,0.68)"; ctx.fillRect(sx - 38, sy - 23, 76, 12);
+      ctx.fillStyle = r.isCompanion ? "#fde047" : "#fff"; ctx.font = "bold 9px sans-serif"; ctx.fillText(r.name.split(" ")[0], sx, sy - 14);
       ctx.fillStyle = r.staminaLeft > 20 ? "#4ade80" : "#ef4444"; ctx.fillRect(sx - 18, sy + 14, 36 * (r.staminaLeft / 100), 3);
     }
 
-    ctx.fillStyle = "rgba(20,30,34,0.85)"; ctx.beginPath(); ctx.roundRect(12, 12, 410, 34, 8); ctx.fill();
+    ctx.fillStyle = "rgba(20,30,34,0.85)"; ctx.beginPath(); ctx.roundRect(12, 12, 430, 34, 8); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
     ctx.fillText(`1st ${order[0].name} · 2nd ${order[1].name} · [${this.going.name}]`, 22, 33);
 
