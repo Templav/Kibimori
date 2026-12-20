@@ -11,6 +11,7 @@ export const LANDMARKS = [
   { id: "farm",      label: "Eco-Farm (Spore Terraforming)",       x: 560,  y: 785,  w: 146, h: 94,  action: "farm",    icon: "🌱" },
   { id: "market",    label: "Harbor Exchange (Economy)",           x: 1325, y: 1130, w: 134, h: 82,  action: "market",  icon: "⚖️" },
   { id: "pier",      label: "Harbor Pier (Go Fishing)",            x: 1210, y: 1355, w: 110, h: 65,  action: "fish",    icon: "🎣" },
+  { id: "workshop",  label: "Timber Workshop (Craft Gear & Decor)",x: 1475, y: 525,  w: 126, h: 82,  action: "workshop",icon: "🔨" },
   { id: "futsal",    label: "Futsal Pitch (Planned Update)",       x: 1850, y: 945,  w: 165, h: 108, action: "futsal",  icon: "⚽", planned: true },
   { id: "pool",      label: "Billiards Lounge (Planned Update)",   x: 1630, y: 970,  w: 120, h: 84,  action: "pool",    icon: "🎱", planned: true },
   { id: "golf",      label: "Putt Party Greens (Planned Update)",  x: 1820, y: 1210, w: 155, h: 96,  action: "golf",    icon: "⛳", planned: true },
@@ -41,6 +42,9 @@ export class LivingIslandEngine {
     this.popups = [];
     this.nearestTarget = null;
     this.shake = 0;
+    this.hitStop = 0;
+    this.lootOrbs = [];
+    this.fishing = { active: false, pos: 0.1, dir: 1, speed: 1.15, zoneStart: 0.36, zoneW: 0.28, target: null };
 
     // Pre-scattered decorative wildflowers for Coastal Storybook charm
     this.flowers = Array.from({ length: 48 }, (_, i) => ({
@@ -54,6 +58,7 @@ export class LivingIslandEngine {
 
   bindInput() {
     this.canvas.addEventListener("pointerdown", (e) => {
+      if (this.fishing.active) { this.reelFishing(); return; }
       const r = this.canvas.getBoundingClientRect();
       const wx = ((e.clientX - r.left) / r.width) * this.canvas.width + this.cam.x;
       const wy = ((e.clientY - r.top) / r.height) * this.canvas.height + this.cam.y;
@@ -79,7 +84,10 @@ export class LivingIslandEngine {
     this.cb.onToast?.(msg);
   }
 
-  triggerNearestInteract() { if (this.nearestTarget) this.interactWith(this.nearestTarget); }
+  triggerNearestInteract() {
+    if (this.fishing.active) { this.reelFishing(); return; }
+    if (this.nearestTarget) this.interactWith(this.nearestTarget);
+  }
 
   findInteractableAt(wx, wy, radius = 108) {
     const list = [
@@ -91,6 +99,9 @@ export class LivingIslandEngine {
     for (const p of DISTRICT_PLOTS) {
       const built = this.game.state.civ.plots[p.id];
       list.push({ kind: "plot", id: p.id, label: built ? `${DISTRICTS[built].name} (Inspect)` : `${p.label} (Build District)`, x: p.x, y: p.y, ref: p });
+    }
+    for (const spot of (this.game.state.digSpots || [])) {
+      if (!spot.found) list.push({ kind: "dig", id: spot.id, label: `Dig Sparkle Spot (Pip ${this.game.state.pipRole === "forager" ? "🐾!" : "?"})`, x: spot.x, y: spot.y, ref: spot });
     }
     for (const node of this.game.state.nodes) {
       if (node.hp > 0) list.push({ kind: "node", id: node.id, label: `${node.kind === "tree" ? "Chop" : node.kind === "mine" ? "Mine" : "Forage"} ${node.label}`, x: node.x, y: node.y, ref: node });
@@ -110,21 +121,78 @@ export class LivingIslandEngine {
       if (target.ref.planned) { this.cb.onPlannedFeature?.(target.ref.label.split(" (")[0]); return; }
       const act = target.ref.action;
       if (act === "cottage") this.cb.onOpenCottage?.();
-      else if (act === "fish") {
-        const res = this.game.goFishing();
-        this.pet.animState = "celebrate"; this.pet.animTimer = 0.7;
-        this.spawnParticles(target.x, target.y + 16, "#7dd3fc", 10);
-        this.addPopup(target.x, target.y - 24, res.msg, res.ok ? "#a5f3fc" : "#fca5a5");
-      } else this.cb.onOpenTab?.(act);
+      else if (act === "workshop") this.cb.onOpenWorkshop?.();
+      else if (act === "fish") this.startFishing(target);
+      else this.cb.onOpenTab?.(act);
+      return;
+    }
+    if (target.kind === "dig") {
+      const res = this.game.digHiddenSpot(target.id);
+      if (!res.ok) { this.cb.onToast?.(res.msg); return; }
+      this.pet.animState = "celebrate"; this.pet.animTimer = 0.9;
+      this.spawnParticles(target.x, target.y, "#fde047", 14);
+      this.spawnLootOrbs(target.x, target.y, "#f5c518", 4);
+      this.addPopup(target.x, target.y - 28, res.msg, "#fde047");
+      this.cb.onToast?.(res.msg);
       return;
     }
     if (target.kind === "node") {
-      const res = this.game.hitNode(target.id);
+      const res = this.game.hitNode(target.id, this.getDayPeriod());
       if (!res.ok) { this.cb.onToast?.(res.msg); return; }
       this.pet.animState = res.kind === "tree" ? "chop" : res.kind === "mine" ? "mine" : "celebrate";
-      this.pet.animTimer = 0.55; this.shake = res.crit ? 6 : 3;
-      this.spawnParticles(target.x, target.y, res.kind === "tree" ? "#8b5a2b" : res.kind === "mine" ? "#7fc8f8" : "#5cb86e", res.crit ? 12 : 7);
-      this.addPopup(target.x, target.y - 26, res.broken ? Object.entries(res.yields).map(([k, v]) => `+${v} ${k}`).join(" ") : (res.crit ? "CRIT!" : "HIT!"), "#fff2a6");
+      this.pet.animTimer = 0.55;
+      this.shake = res.crit ? 7.5 : 3.5;
+      this.hitStop = res.crit ? 0.055 : 0.028;
+      const pCol = res.kind === "tree" ? "#a47148" : res.kind === "mine" ? "#7dd3fc" : "#4ade80";
+      this.spawnParticles(target.x, target.y, pCol, res.crit ? 14 : 8);
+      if (res.broken) this.spawnLootOrbs(target.x, target.y, pCol, res.crit ? 5 : 3);
+      const popText = res.broken
+        ? Object.entries(res.yields).map(([k, v]) => `+${v} ${k}`).join(" ") + (res.bonusCoins ? ` +🪙${res.bonusCoins}` : "")
+        : (res.crit ? "CRIT!" : "HIT!");
+      this.addPopup(target.x, target.y - 26, popText, res.crit ? "#fde047" : "#fff2a6");
+    }
+  }
+
+  startFishing(target) {
+    if (this.game.state.mode !== "creative" && this.game.state.motives.energy < 4) {
+      this.cb.onToast?.("Too tired to fish! Eat or rest at your Cottage.");
+      return;
+    }
+    const hasReel = Boolean(this.game.state.workshop?.angler_reel);
+    const zoneW = hasReel ? 0.36 : 0.24;
+    const zoneStart = 0.18 + Math.random() * (0.64 - zoneW);
+    this.fishing = { active: true, pos: 0.04, dir: 1, speed: hasReel ? 1.0 : 1.28, zoneStart, zoneW, target };
+    this.game.audio?.forage();
+    this.cb.onToast?.("🎣 Line cast! Press E / Space or Tap in the GREEN/GOLD zone!");
+  }
+
+  reelFishing() {
+    const f = this.fishing;
+    if (!f.active) return;
+    f.active = false;
+    const target = f.target || { x: this.player.x, y: this.player.y };
+    const inGreen = f.pos >= f.zoneStart && f.pos <= f.zoneStart + f.zoneW;
+    const center = f.zoneStart + f.zoneW / 2;
+    const perfect = Math.abs(f.pos - center) <= f.zoneW * 0.24;
+    if (!inGreen) {
+      this.game.audio?.orderFail();
+      this.addPopup(target.x, target.y - 24, "Splash! Got away!", "#fca5a5");
+      this.cb.onToast?.("Fish slipped off the hook! Aim for the green/gold zone.");
+      return;
+    }
+    const res = this.game.goFishing({ period: this.getDayPeriod(), perfect });
+    this.pet.animState = "celebrate"; this.pet.animTimer = 0.85;
+    this.spawnParticles(target.x, target.y + 14, perfect ? "#fde047" : "#7dd3fc", perfect ? 16 : 10);
+    this.spawnLootOrbs(target.x, target.y + 10, "#7dd3fc", perfect ? 5 : 3);
+    this.addPopup(target.x, target.y - 28, res.msg, perfect ? "#fde047" : "#a5f3fc");
+    this.cb.onToast?.(res.msg);
+  }
+
+  spawnLootOrbs(x, y, color, count = 3) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+      const sp = 90 + Math.random() * 70;
+      this.lootOrbs.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70, age: 0, color });
     }
   }
 
@@ -139,12 +207,20 @@ export class LivingIslandEngine {
 
   step(dt) {
     this.t += dt;
+    if (this.hitStop > 0) { this.hitStop = Math.max(0, this.hitStop - dt); return; }
     this.timeOfDay += dt * 0.014;
     if (this.timeOfDay >= 23.0) this.timeOfDay = 6.5;
 
-    let dx = (this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0);
-    let dy = (this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0);
-    const speed = this.keys.has("ShiftLeft") ? 295 : 210;
+    if (this.fishing.active) {
+      this.fishing.pos += this.fishing.dir * this.fishing.speed * dt;
+      if (this.fishing.pos >= 1) { this.fishing.pos = 1; this.fishing.dir = -1; }
+      else if (this.fishing.pos <= 0) { this.fishing.pos = 0; this.fishing.dir = 1; }
+    }
+
+    let dx = this.fishing.active ? 0 : ((this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0));
+    let dy = this.fishing.active ? 0 : ((this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0));
+    const dietMult = this.game.state.pipDiet?.activeTrait === "energetic" ? 1.14 : 1.0;
+    const speed = (this.keys.has("ShiftLeft") ? 295 : 210) * dietMult;
 
     if (dx || dy) {
       this.player.tx = null; this.pendingAutoInteract = null;
@@ -180,6 +256,22 @@ export class LivingIslandEngine {
     this.shake *= 0.85;
     for (const p of this.particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= dt; }
     this.particles = this.particles.filter((p) => p.life > 0);
+    const magnetRadius = this.game.state.pipRole === "collector" ? 260 : 140;
+    for (let i = this.lootOrbs.length - 1; i >= 0; i--) {
+      const orb = this.lootOrbs[i];
+      orb.age += dt;
+      if (orb.age < 0.25) {
+        orb.x += orb.vx * dt; orb.y += orb.vy * dt; orb.vy += 320 * dt;
+      } else {
+        const ox = this.player.x - orb.x, oy = this.player.y - orb.y, od = Math.hypot(ox, oy) || 1;
+        if (od < magnetRadius || orb.age > 0.45) {
+          const pull = 460 * dt;
+          orb.x += (ox / od) * Math.min(od, pull);
+          orb.y += (oy / od) * Math.min(od, pull);
+        }
+        if (od < 18 || orb.age > 2.0) this.lootOrbs.splice(i, 1);
+      }
+    }
     for (const pop of this.popups) { pop.y -= 26 * dt; pop.life -= dt; }
     this.popups = this.popups.filter((p) => p.life > 0);
   }
@@ -361,6 +453,32 @@ export class LivingIslandEngine {
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a.draw();
 
+    // Render Dig Spots & Magnet Loot Orbs
+    for (const spot of (st.digSpots || [])) {
+      if (spot.found) continue;
+      const isForager = st.pipRole === "forager";
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * 5 + spot.x);
+      ctx.fillStyle = "rgba(120, 86, 48, 0.45)";
+      ctx.beginPath(); ctx.ellipse(spot.x, spot.y, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+      if (isForager) {
+        ctx.strokeStyle = `rgba(253, 224, 71, ${0.45 + pulse * 0.5})`; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(spot.x, spot.y - 4, 10 + pulse * 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#fde047"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("✦", spot.x, spot.y - 10 - pulse * 4);
+      }
+    }
+    if (st.workshop?.harbor_lanterns && this.timeOfDay > 16.5) {
+      for (const ly of [1318, 1368, 1418]) {
+        const g = ctx.createRadialGradient(1210, ly, 4, 1210, ly, 48);
+        g.addColorStop(0, "rgba(253, 224, 120, 0.52)");
+        g.addColorStop(1, "rgba(253, 224, 120, 0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(1210, ly, 48, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    for (const orb of this.lootOrbs) {
+      ctx.fillStyle = orb.color; ctx.strokeStyle = "#1e292b"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(orb.x, orb.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
     if (this.nearestTarget) {
       ctx.strokeStyle = "#f5c518"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(this.nearestTarget.x, this.nearestTarget.y, 44 + Math.sin(this.t * 6) * 4, 0, Math.PI * 2); ctx.stroke();

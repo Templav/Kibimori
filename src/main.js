@@ -6,10 +6,10 @@ import { COMMODITIES, TRADE_DESTINATIONS, LOCALS_CATALOG, createDefaultEconomySt
 import { createDefaultMotives, SimsLifestyleEngine } from "./modules/sims-npc-ai.js";
 import { ECO_SPECIES, createDefaultSporeFarm, SporeFarmEngine } from "./modules/spore-farming.js";
 import { LivingIslandEngine } from "./modules/island-world.js";
-import { OvercookedLunchEngine } from "./modules/overcooked-lunch.js";
+import { OvercookedLunchEngine, BISTRO_UPGRADES } from "./modules/overcooked-lunch.js";
 import { CasinoDenController } from "./modules/casino-den.js";
 import { createDefaultCustomRig, SkeletonRigRenderer, SpriteDrawController } from "./modules/rig-draw-studio.js";
-import { TOOL_TIERS, FOODS } from "./modules/progression-sandbox.js";
+import { TOOL_TIERS, FOODS, PIP_ROLES, PIP_DIET_TRAITS, WORKSHOP_RECIPES, rollFishCatch } from "./modules/progression-sandbox.js";
 import { UmaDerbyEngine } from "./modules/uma-race-engine.js";
 
 const SAVE_KEY = "suncrest_isle_v5";
@@ -40,6 +40,11 @@ function createInitialState(mode = "survival") {
     tutorial: creative ? { pet: true, gather: true, feed: true, lunch_rush: true } : {},
     civ, economy: createDefaultEconomyState(), sporeFarm: createDefaultSporeFarm(),
     secrets: { aquaticFound: false },
+    bistro: { upgrades: creative ? { knife: true, burner: true, host: true, pip: true } : {}, usePantry: true, shiftsDone: 0, rep: 0 },
+    workshop: creative ? { angler_reel: true, comfy_bed: true, eco_sprinkler: true, harbor_lanterns: true, sea_charm: true } : {},
+    pipRole: "forager",
+    pipDiet: { berry: 0, sandwich: 0, chowder: 0, activeTrait: null },
+    digSpots: [],
     woodChops: 0, oreMines: 0, fishCatches: 0, nodes: [],
   };
 }
@@ -62,6 +67,11 @@ class SuncrestGame {
         custom: { player: { ...base.custom.player, ...(p.custom?.player || {}) }, pet: { ...base.custom.pet, ...(p.custom?.pet || {}) }, island: { ...base.custom.island, ...(p.custom?.island || {}) } },
         customRig: { ...base.customRig, ...(p.customRig || {}) },
         motives: { ...base.motives, ...(p.motives || {}) },
+        bistro: { ...base.bistro, ...(p.bistro || {}), upgrades: { ...base.bistro.upgrades, ...(p.bistro?.upgrades || {}) } },
+        workshop: { ...base.workshop, ...(p.workshop || {}) },
+        pipRole: p.pipRole || base.pipRole,
+        pipDiet: { ...base.pipDiet, ...(p.pipDiet || {}) },
+        digSpots: Array.isArray(p.digSpots) ? p.digSpots : [],
         civ: { ...base.civ, ...(p.civ || {}) },
         economy: { ...base.economy, ...(p.economy || {}) },
         sporeFarm: { ...base.sporeFarm, ...(p.sporeFarm || {}) },
@@ -85,7 +95,11 @@ class SuncrestGame {
 
   tickMotives(dt, activity) {
     if (this.state.mode === "creative") return;
+    const prevHunger = this.state.motives.hunger;
     SimsLifestyleEngine.drain(this.state.motives, dt, activity);
+    if (this.state.pipDiet?.activeTrait === "sturdy" && this.state.motives.hunger < prevHunger) {
+      this.state.motives.hunger += (prevHunger - this.state.motives.hunger) * 0.30;
+    }
     this.state.pet.hunger = this.state.motives.hunger;
     this.state.pet.energy = this.state.motives.energy;
     this._uiTick += dt;
@@ -122,6 +136,65 @@ class SuncrestGame {
       { id: "ore_2", kind: "mine", label: deep ? "Crystal Vein" : "Granite Vein", x: 1820, y: 340, hp: deep ? 6 : 4, maxHp: deep ? 6 : 4, drop: deep ? "crystal" : "stone" },
       { id: "ore_3", kind: "mine", label: deep ? "Iron Vein" : "Stone Outcrop", x: 1640, y: 550, hp: 5, maxHp: 5, drop: deep ? "ironOre" : "stone" },
     ];
+    const digPool = [
+      { id: "dig_1", x: 470,  y: 890,  drop: "berry",     qty: 2, coins: 14, found: false },
+      { id: "dig_2", x: 1060, y: 1240, drop: "copperOre", qty: 2, coins: 18, found: false },
+      { id: "dig_3", x: 1460, y: 690,  drop: "herb",      qty: 2, coins: 15, found: false },
+      { id: "dig_4", x: 1350, y: 1310, drop: "crystal",   qty: 1, coins: 24, found: false },
+    ];
+    this.state.digSpots = digPool;
+  }
+
+  setPipRole(roleId) {
+    if (!PIP_ROLES[roleId]) return { ok: false, msg: "Unknown role." };
+    this.state.pipRole = roleId;
+    this.audio.petVoice(this.state.custom.pet.voicePitch, true);
+    this.saveLocal();
+    return { ok: true, msg: `${this.state.custom.pet.name} switched to ${PIP_ROLES[roleId].name}!` };
+  }
+
+  getPipTrait() {
+    return PIP_DIET_TRAITS[this.state.pipDiet?.activeTrait] || null;
+  }
+
+  digHiddenSpot(spotId) {
+    const spot = (this.state.digSpots || []).find((d) => d.id === spotId && !d.found);
+    if (!spot) return { ok: false, msg: "Already dug up!" };
+    spot.found = true;
+    const isCollector = this.state.pipRole === "collector";
+    const hasCharm = Boolean(this.state.workshop?.sea_charm);
+    const coinGain = Math.round(spot.coins * (isCollector ? 1.2 : 1) + (hasCharm ? 8 : 0));
+    this.state.coins += coinGain;
+    this.state.inventory[spot.drop] = (this.state.inventory[spot.drop] || 0) + spot.qty;
+    this.awardSkill("foraging", 14);
+    this.audio.skillProc();
+    this.saveLocal();
+    return { ok: true, drop: spot.drop, qty: spot.qty, coins: coinGain, msg: `Dug up +${spot.qty} ${spot.drop} & +🪙${coinGain}!` };
+  }
+
+  craftWorkshop(recipeId) {
+    const rec = WORKSHOP_RECIPES.find((r) => r.id === recipeId);
+    if (!rec) return { ok: false, msg: "Recipe not found." };
+    if (rec.kind === "permanent" && this.state.workshop?.[rec.id]) return { ok: false, msg: "Already crafted!" };
+    const coinCost = rec.cost.coins || 0;
+    if (this.state.coins < coinCost) return { ok: false, msg: `Need 🪙${coinCost}.` };
+    for (const [k, q] of Object.entries(rec.cost)) {
+      if (k !== "coins" && (this.state.inventory[k] || 0) < q) return { ok: false, msg: `Need ${q} ${k}.` };
+    }
+    this.state.coins -= coinCost;
+    for (const [k, q] of Object.entries(rec.cost)) {
+      if (k !== "coins") this.state.inventory[k] -= q;
+    }
+    if (rec.kind === "permanent") {
+      this.state.workshop[rec.id] = true;
+    } else if (rec.grant) {
+      for (const [k, q] of Object.entries(rec.grant)) {
+        this.state.inventory[k] = (this.state.inventory[k] || 0) + q;
+      }
+    }
+    this.audio.fanfare();
+    this.saveLocal();
+    return { ok: true, msg: `Crafted ${rec.name}!` };
   }
 
   awardSkill(key, xp) {
@@ -140,40 +213,73 @@ class SuncrestGame {
 
   boostAllLocals(amt) { for (const l of Object.values(this.state.economy.locals)) l.affinity = Math.min(100, l.affinity + amt); }
 
-  hitNode(nodeId) {
+  hitNode(nodeId, period = "afternoon") {
     const node = this.state.nodes.find((n) => n.id === nodeId);
     if (!node || node.hp <= 0) return { ok: false, msg: "Depleted! Sleep to respawn." };
-    const isMine = node.kind === "mine", isTree = node.kind === "tree";
+    const isMine = node.kind === "mine", isTree = node.kind === "tree", isForage = node.kind === "forage";
     const tool = isMine ? TOOL_TIERS[this.state.tools.pickaxe] : TOOL_TIERS[this.state.tools.axe];
-    const cost = this.state.mode === "creative" ? 0 : (node.kind === "forage" ? 3 : tool.energyCost);
+    const cheerActive = this.state.pipRole === "cheerleader" && (this.state.pet.happiness || 70) >= 70;
+    const nightLantern = Boolean(this.state.workshop?.harbor_lanterns) && (period === "evening" || period === "night");
+    const baseCost = isForage ? 3 : tool.energyCost;
+    const cost = this.state.mode === "creative" ? 0 : Math.max(1, baseCost - (cheerActive ? 2 : 0) - (nightLantern ? 2 : 0));
     if (this.state.motives.energy < cost) return { ok: false, msg: "Exhausted! Rest at Cottage or eat." };
 
-    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -cost, hunger: -2.5, hygiene: -2 });
-    const crit = Math.random() < tool.critChance + 0.1;
-    node.hp = Math.max(0, node.hp - (node.kind === "forage" ? 2 : tool.power) * (crit ? 2 : 1));
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -cost, hunger: -2.2, hygiene: -1.8 });
+    const critChance = tool.critChance + 0.1 + (cheerActive ? 0.10 : 0) + (this.state.workshop?.sea_charm ? 0.10 : 0);
+    const crit = Math.random() < critChance;
+    node.hp = Math.max(0, node.hp - (isForage ? 2 : tool.power) * (crit ? 2 : 1));
     if (isTree) this.audio.chop(crit); else if (isMine) this.audio.mine(crit); else this.audio.forage();
 
     const yields = {};
+    let bonusCoins = 0;
     if (node.hp === 0) {
-      const qty = crit ? 3 : 2;
+      let qty = crit ? 3 : 2;
+      if (isForage && this.state.pipRole === "forager" && Math.random() < 0.25) qty += 1;
+      if (isForage && this.state.workshop?.eco_sprinkler) qty += 1;
       this.state.inventory[node.drop] = (this.state.inventory[node.drop] || 0) + qty;
       yields[node.drop] = qty;
+      if (crit && this.state.workshop?.sea_charm) {
+        bonusCoins = 8;
+        this.state.coins += bonusCoins;
+      }
       if (isTree && ++this.state.woodChops >= 3) CivEngine.triggerBoost(this.state.civ, "eureka", "gather_wood");
       if (isMine && ++this.state.oreMines >= 3) CivEngine.triggerBoost(this.state.civ, "eureka", "mine_ore");
       this.awardSkill(isMine ? "mining" : "foraging", 18);
       this.completeTutorial("gather");
     }
     this.saveLocal();
-    return { ok: true, crit, broken: node.hp === 0, yields, kind: node.kind };
+    return { ok: true, crit, broken: node.hp === 0, yields, bonusCoins, kind: node.kind };
   }
 
-  goFishing() {
-    if (this.state.mode !== "creative" && this.state.motives.energy < 8) return { ok: false, msg: "Too tired!" };
-    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -6, fun: 10 });
-    this.state.inventory.fish = (this.state.inventory.fish || 0) + 1;
+  goFishing(opts = {}) {
+    const periodRaw = String(opts.period || "Afternoon");
+    const period = periodRaw.charAt(0).toUpperCase() + periodRaw.slice(1).toLowerCase();
+    const perfect = Boolean(opts.perfect);
+    const hasReel = Boolean(this.state.workshop?.angler_reel);
+    const hasLanterns = Boolean(this.state.workshop?.harbor_lanterns);
+    const energyCost = this.state.mode === "creative" ? 0 : (hasLanterns && (period === "Evening" || period === "Night") ? 4 : 6);
+    if (this.state.motives.energy < energyCost) return { ok: false, msg: "Too tired to fish! Eat or rest." };
+
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: -energyCost, fun: 12 });
+    const caught = rollFishCatch({ period, weather: this.state.weather, perfect, hasReel, hasLanterns });
+    const fishGain = (caught.fishYield || 0) + (perfect && caught.fishYield ? 1 : 0);
+    if (fishGain > 0) this.state.inventory.fish = (this.state.inventory.fish || 0) + fishGain;
+    if (caught.bonusItem && caught.bonusQty) {
+      this.state.inventory[caught.bonusItem] = (this.state.inventory[caught.bonusItem] || 0) + caught.bonusQty;
+    }
+    const isCollector = this.state.pipRole === "collector";
+    const coinGain = Math.round(caught.coins * (perfect ? 1.25 : 1) * (isCollector ? 1.2 : 1) + (this.state.workshop?.sea_charm ? 6 : 0));
+    this.state.coins += coinGain;
+    this.awardSkill("foraging", caught.xp || 14);
     if (++this.state.fishCatches >= 2) CivEngine.triggerBoost(this.state.civ, "eureka", "catch_fish");
-    this.audio.forage(); this.saveLocal();
-    return { ok: true, msg: "+1 Harbor Snapper!" };
+    if (perfect) this.audio.skillProc(); else this.audio.forage();
+    this.saveLocal();
+    const extras = [
+      fishGain ? `+${fishGain} fish` : "",
+      caught.bonusItem ? `+${caught.bonusQty} ${caught.bonusItem}` : "",
+      `+🪙${coinGain}`,
+    ].filter(Boolean).join(" · ");
+    return { ok: true, caught, fishGain, coinGain, perfect, msg: `${perfect ? "PERFECT! " : ""}${caught.icon} ${caught.name} (${extras})` };
   }
 
   feedPet(foodKey) {
@@ -213,7 +319,14 @@ class SuncrestGame {
     this.state.day += 1;
     if ((this.state.day - 1) % 7 === 0) this.state.seasonIdx = (this.state.seasonIdx + 1) % SEASONS.length;
     this.state.weather = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
-    SimsLifestyleEngine.applyAction(this.state.motives, { energy: 100, comfort: 40, hunger: -12 });
+    const hasBed = Boolean(this.state.workshop?.comfy_bed);
+    const isSturdy = this.state.pipDiet?.activeTrait === "sturdy";
+    SimsLifestyleEngine.applyAction(this.state.motives, { energy: 100, comfort: hasBed ? 60 : 40, fun: hasBed ? 15 : 0, hunger: isSturdy ? -5 : -12 });
+    if (hasBed) this.state.pet.happiness = Math.min(100, (this.state.pet.happiness || 75) + 12);
+    if (this.state.workshop?.eco_sprinkler) {
+      this.state.inventory.herb = (this.state.inventory.herb || 0) + 1;
+      this.state.inventory.berry = (this.state.inventory.berry || 0) + 1;
+    }
 
     const tradeRes = EconomyEngine.tickDailyMarket(this.state.economy, this.state.weather, this.seasonName, this.state.civ);
     const civRes = CivEngine.advanceDay(this.state.civ, this.state.economy.loyalty);
@@ -311,6 +424,7 @@ const islandEngine = new LivingIslandEngine(document.getElementById("island-canv
   onTalkLocal: (id, agent) => openLocalModal(id, agent),
   onOpenPlot: (plotId) => openPlotModal(plotId),
   onOpenCottage: () => openCottageModal(),
+  onOpenWorkshop: () => openWorkshopModal(),
   onPlannedFeature: (name) => showPlannedPopup(name),
   onAquaticEasterEgg: () => showAquaticEasterEgg(),
   onToast: toast,
@@ -318,20 +432,56 @@ const islandEngine = new LivingIslandEngine(document.getElementById("island-canv
 
 const lunchEngine = new OvercookedLunchEngine(
   document.getElementById("lunch-canvas"), audio,
-  ({ earned, served, goalMet }) => {
+  ({ earned, served, goalMet, farmFreshUsed = 0, takeHomeMeals = 0, repGained = 0, moraleBoost = 0 }) => {
     game.state.coins += earned;
-    game.awardSkill("cooking", 18 + served * 6);
+    game.state.bistro.shiftsDone = (game.state.bistro.shiftsDone || 0) + 1;
+    game.state.bistro.rep = (game.state.bistro.rep || 0) + repGained;
+    if (takeHomeMeals > 0) {
+      const chowders = Math.floor(takeHomeMeals / 2);
+      const sandwiches = takeHomeMeals - chowders;
+      game.state.inventory.chowder = (game.state.inventory.chowder || 0) + chowders;
+      game.state.inventory.sandwich = (game.state.inventory.sandwich || 0) + sandwiches;
+    }
+    if (moraleBoost > 0) {
+      game.state.pet.happiness = Math.min(100, (game.state.pet.happiness || 70) + moraleBoost);
+      if (game.state.motives) {
+        game.state.motives.social = Math.min(100, (game.state.motives.social || 60) + moraleBoost);
+        game.state.motives.fun = Math.min(100, (game.state.motives.fun || 60) + Math.round(moraleBoost * 0.7));
+      }
+    }
+    game.awardSkill("cooking", 18 + served * 7 + farmFreshUsed * 4);
     game.completeTutorial("lunch_rush");
     CivEngine.triggerBoost(game.state.civ, "inspiration", "lunch_shift");
     game.saveLocal();
-    toast(`Bistro shift complete! Served ${served} dishes (+🪙${earned})${goalMet ? " — Team Goal Bonus!" : ""}`);
+    renderBistroPanel();
+    const extras = [
+      goalMet ? "Goal Bonus" : "",
+      farmFreshUsed ? `${farmFreshUsed} Farm-Fresh` : "",
+      takeHomeMeals ? `+${takeHomeMeals} Take-Home Meals` : "",
+      repGained ? `+${repGained} Bistro Rep` : "",
+    ].filter(Boolean).join(" · ");
+    toast(`Bistro shift done! Served ${served} (+🪙${earned})${extras ? " — " + extras : ""}`);
   },
   (h) => {
-    document.getElementById("lunch-hud").textContent = h.active
-      ? `⏱ ${Math.ceil(h.timeLeft)}s · Served ${h.served}/${h.teamGoal} · Combo x${h.combo} · 🪙${h.earned} (${h.p2Mode})`
-      : `Seaside Bistro Idle · Last Earned: 🪙${h.earned}`;
+    const hud = document.getElementById("lunch-hud");
+    if (hud) {
+      hud.textContent = h.active
+        ? `⏱ ${Math.ceil(h.timeLeft)}s · Served ${h.served}/${h.teamGoal} · Combo x${h.combo} · 🪙${h.earned}${h.farmFreshUsed ? " · 🌱" + h.farmFreshUsed : ""}`
+        : `Seaside Bistro Ready · Last Shift: 🪙${h.earned}`;
+    }
   }
 );
+lunchEngine.setContext({
+  getInventory: () => game.state.inventory || {},
+  consumeInventory: (item, qty = 1) => {
+    const cur = game.state.inventory?.[item] || 0;
+    if (cur < qty) return false;
+    game.state.inventory[item] = cur - qty;
+    return true;
+  },
+  getUpgrades: () => game.state.bistro?.upgrades || {},
+  usePantry: game.state.bistro?.usePantry !== false,
+});
 
 const derby = new UmaDerbyEngine(document.getElementById("derby-canvas"), audio, ({ order, payout }) => {
   if (payout > 0) toast(`Derby Winner ${order[0].name}! Won +🪙${game.awardPrize(payout, "racing", 28)}!`);
@@ -388,9 +538,10 @@ window.addEventListener("keydown", (e) => {
     islandEngine.keys.add(e.code);
     if (e.code === "KeyE" || e.code === "Space") { e.preventDefault(); islandEngine.triggerNearestInteract(); }
   } else if (activeTab === "activities" && activeAct === "lunch") {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     lunchEngine.keys.add(e.code);
-    if (e.code === "KeyE") lunchEngine.interactChef(lunchEngine.chefs[0]);
-    if (e.code === "Enter" && lunchEngine.chefs[1]) lunchEngine.interactChef(lunchEngine.chefs[1]);
+    if ((e.code === "KeyE" || e.code === "Space") && !e.repeat) lunchEngine.interactChef(lunchEngine.chefs[0]);
+    if (e.code === "Enter" && !e.repeat && lunchEngine.chefs[1]) lunchEngine.interactChef(lunchEngine.chefs[1]);
   }
 });
 window.addEventListener("keyup", (e) => {
@@ -773,10 +924,97 @@ document.getElementById("btn-help").onclick = () => openModal(`
 `, (m) => { m.querySelector("#m-close").onclick = closeModal; });
 document.getElementById("drawer-handle").onclick = () => document.getElementById("sidebar-drawer").classList.toggle("open");
 
-document.getElementById("btn-start-lunch").onclick = () => lunchEngine.resetShift(true);
+function openWorkshopModal() {
+  const st = game.state;
+  const rows = WORKSHOP_RECIPES.map((rec) => {
+    const owned = rec.kind === "permanent" && Boolean(st.workshop?.[rec.id]);
+    const costParts = Object.entries(rec.cost).map(([k, q]) => {
+      const have = k === "coins" ? st.coins : (st.inventory[k] || 0);
+      const ok = have >= q;
+      return `<span style="color:${ok ? "var(--teal-dark)" : "var(--danger)"}; font-weight:700;">${k === "coins" ? "🪙" : ""}${q}${k === "coins" ? "" : " " + k}</span>`;
+    }).join(" · ");
+    return `<div style="background:var(--surface-soft); border:1.5px solid var(--border); border-radius:12px; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <div style="font-weight:800; color:var(--teal-dark);">${rec.icon} ${rec.name}</div>
+        <div style="font-size:0.78rem; color:var(--ink-soft); margin:2px 0;">${rec.desc}</div>
+        <div style="font-size:0.74rem;">Cost: ${costParts}</div>
+      </div>
+      <button class="btn ${owned ? "ghost" : "gold"}" data-ws-craft="${rec.id}" ${owned ? "disabled" : ""}>${owned ? "✓ Built" : "Craft"}</button>
+    </div>`;
+  }).join("");
+  modalBody.innerHTML = `
+    <h2 style="margin-top:0;">🔨 Timber Workshop</h2>
+    <p style="font-size:0.84rem; color:var(--ink-soft); margin-top:0;">Turn island timber, ore, and crystal into permanent gear, cottage upgrades, and smoked meals.</p>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">${rows}</div>
+    <button id="ws-close" class="btn green">Close Workshop</button>
+  `;
+  modalBody.querySelector("#ws-close").onclick = closeModal;
+  modalBody.querySelectorAll("[data-ws-craft]").forEach((btn) => {
+    btn.onclick = () => {
+      const res = game.craftWorkshop(btn.dataset.wsCraft);
+      toast(res.msg);
+      if (res.ok) openWorkshopModal();
+    };
+  });
+  modalEl.classList.add("open");
+}
+
+function renderBistroPanel() {
+  const panel = document.getElementById("lunch-upgrades-panel");
+  if (!panel || !game?.state?.bistro) return;
+  const b = game.state.bistro;
+  const inv = game.state.inventory || {};
+  const up = b.upgrades || {};
+  const cards = Object.values(BISTRO_UPGRADES).map((u) => {
+    const owned = !!up[u.id];
+    const canBuy = !owned && game.state.coins >= u.cost;
+    return `<div style="background:var(--surface); border:1.5px solid var(--border); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; justify-content:space-between; gap:6px;">
+      <div>
+        <div style="font-weight:800; font-size:0.84rem; color:var(--teal-dark);">${u.name}</div>
+        <div style="font-size:0.75rem; color:var(--ink-soft);">${u.desc}</div>
+      </div>
+      <button class="btn ${owned ? "ghost" : "gold"}" data-bistro-up="${u.id}" ${owned || !canBuy ? "disabled" : ""}>${owned ? "✓ Installed" : `Buy 🪙${u.cost}`}</button>
+    </div>`;
+  }).join("");
+  panel.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <div>
+        <h4 style="margin:0;">🍲 Seaside Bistro Kitchen & Pantry</h4>
+        <span style="font-size:0.78rem; color:var(--ink-soft);">Rep: <b>${b.rep || 0}</b> · Shifts: <b>${b.shiftsDone || 0}</b> · Pantry: 🐟${inv.fish || 0} 🌿${inv.herb || 0} 🍓${inv.berry || 0}</span>
+      </div>
+      <button id="btn-bistro-pantry" class="btn ${b.usePantry ? "green" : "ghost"}">${b.usePantry ? "🌱 Farm-to-Table: ON (+65% Pay)" : "🌱 Farm-to-Table: OFF"}</button>
+    </div>
+    <div style="font-size:0.76rem; color:var(--ink-soft); margin-bottom:8px;">Every 2 dishes served packs <b>Take-Home Sandwiches & Chowder</b> into your bag and boosts <b>Pip Happiness & Social/Fun</b>.</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px;">${cards}</div>
+  `;
+  panel.querySelector("#btn-bistro-pantry").onclick = () => {
+    b.usePantry = !b.usePantry;
+    lunchEngine.setContext({ usePantry: b.usePantry });
+    game.saveLocal();
+    renderBistroPanel();
+  };
+  panel.querySelectorAll("[data-bistro-up]").forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.dataset.bistroUp;
+      const spec = BISTRO_UPGRADES[id];
+      if (!spec || b.upgrades[id] || game.state.coins < spec.cost) return;
+      game.state.coins -= spec.cost;
+      b.upgrades[id] = true;
+      lunchEngine.syncUpgrades();
+      audio.fanfare();
+      game.saveLocal();
+      game.onRenderUI?.();
+      renderBistroPanel();
+      toast(`Installed ${spec.name} in Seaside Bistro!`);
+    };
+  });
+}
+
+document.getElementById("btn-start-lunch").onclick = () => { lunchEngine.setContext({ usePantry: game.state.bistro?.usePantry !== false }); lunchEngine.resetShift(true); renderBistroPanel(); };
 document.getElementById("btn-lunch-solo").onclick = () => lunchEngine.setTeamMode("off");
 document.getElementById("btn-lunch-ai").onclick = () => lunchEngine.setTeamMode("ai");
 document.getElementById("btn-lunch-p2").onclick = () => lunchEngine.setTeamMode("local_p2");
+renderBistroPanel();
 
 function renderDerbyUI() {
   const panel = document.getElementById("derby-bet-panel");
@@ -844,6 +1082,31 @@ function renderAllUI() {
     btn.textContent = next ? `Upgrade ${toolKey} → ${next.name}` : `${toolKey} MAX`;
     btn.onclick = () => toast(game.upgradeTool(toolKey).msg); upBox.appendChild(btn);
   }
+  const wsBtn = document.createElement("button");
+  wsBtn.id = "btn-open-workshop-side";
+  wsBtn.className = "btn green";
+  const builtCount = Object.values(st.workshop || {}).filter(Boolean).length;
+  wsBtn.textContent = `🔨 Island Workshop (${builtCount}/5)`;
+  wsBtn.onclick = () => openWorkshopModal();
+  upBox.appendChild(wsBtn);
+
+  const roleWrap = document.createElement("div");
+  roleWrap.style.cssText = "grid-column:1/-1; margin-top:6px; padding-top:8px; border-top:1px dashed var(--border);";
+  const trait = game.getPipTrait();
+  roleWrap.innerHTML = `<div style="font-size:0.74rem; font-weight:800; color:var(--teal-dark); margin-bottom:4px;">${st.custom.pet.name} Role · Diet: ${trait ? trait.icon + " " + trait.name : "Balanced"}</div>`;
+  const roleRow = document.createElement("div");
+  roleRow.style.cssText = "display:flex; gap:5px; flex-wrap:wrap;";
+  for (const r of Object.values(PIP_ROLES)) {
+    const rb = document.createElement("button");
+    rb.className = st.pipRole === r.id ? "btn gold" : "btn ghost";
+    rb.style.cssText = "padding:4px 8px; font-size:0.74rem;";
+    rb.title = r.desc;
+    rb.textContent = `${r.icon} ${r.name.split(" ")[0]}`;
+    rb.onclick = () => toast(game.setPipRole(r.id).msg);
+    roleRow.appendChild(rb);
+  }
+  roleWrap.appendChild(roleRow);
+  upBox.appendChild(roleWrap);
 }
 
 // Unified 60 FPS Loop
