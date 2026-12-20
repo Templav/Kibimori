@@ -1,4 +1,6 @@
-﻿# Deferred Multiplayer & Database Handover
+# Handover Notes
 
-- Database: `kibimori-prod` (`libsql://kibimori-prod-templav.aws-ap-southeast-1.turso.io`, `ap-southeast-1`).
-- Token policy: Create a Read and Write token in Turso for server-side Render use only; never commit secrets.
+- **Repository:** `Templav/Kibimori` (branch `main`).
+- **Save point:** Read Me tab and Credits modal are wired; docs and logs are synced.
+- **Next session focus:** Unify `2640x1760` coordinates, add ambient critters + villager pet Roam/Follow toggles, and revisit Customization Studio assets.
+- **Contact:** `github.com/Templav` (backend feedback server pending).
