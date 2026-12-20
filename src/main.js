@@ -1663,11 +1663,22 @@ function openCharterModal() {
   });
 }
 
+function openContributeModal() {
+  const html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🤝 Contribute to Kibimori</h2><button class="icon-btn secondary" id="cb-close">✕</button></div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.82rem;"><b>Open Roles &amp; Help Wanted</b><br/>• <b>Models &amp; Textures:</b> Character/pet meshes, layered sprites, and PBR/2D sheets for the Customization Studio.<br/>• <b>Music &amp; Audio:</b> Island themes, Bistro loops, and SFX.<br/>• <b>Designs &amp; Systems:</b> UI polish, districts, quests, and balance notes.</div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.82rem;">Reach out to <b>Templav</b> on GitHub (<code>github.com/Templav</code>) if you want to contribute in any capacity. Backend server support for in-game ideas and structured feedback is being set up soon.</div>' +
+    '<button id="cb-ok" class="btn green">Close</button>';
+  openModal(html, (m) => {
+    m.querySelector("#cb-close").onclick = closeModal;
+    m.querySelector("#cb-ok").onclick = closeModal;
+  });
+}
 function openReferenceGuideModal() {
   const html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">📖 Suncrest Keybinds & Recipe Guide</h2><button class="icon-btn secondary" id="rg-close">✕</button></div>' +
     '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>⌨️ Controls</b><br/>• <b>Island:</b> WASD / Arrows or Tap · Shift = Sprint · E / Space = Interact, Fish, or Align Lighthouse.<br/>• <b>Bistro:</b> WASD / Arrows or Tap · Hold E / Space to chop · P2: Arrows + Enter.</div>' +
     '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>🍲 Bistro Recipes</b><br/>• <b>Golden Melt:</b> Sliced Bread + Cheese<br/>• <b>Harbor Chowder:</b> Boiled Fish + Herb<br/>• <b>Berry Tart:</b> Cut Berry + Cream<br/>• <b>Berry Compote:</b> Berry Jam (Boil Berry) + Sliced Bread</div>' +
     '<div class="card" style="margin:8px 0;font-size:0.8rem;"><b>🌊 Island Schedules</b><br/>• <b>Low Tide Sandbar:</b> 06:00–11:30 & 17:30–20:30 (west of Harbor Pier)<br/>• <b>Lighthouse Night Shift:</b> 17:00+ (SE headland) → +15% Trade & Dawn Beach Salvage<br/>• <b>Traveling Merchant Barge:</b> Docks every 3rd day (Days 3, 6, 9…) east of Harbor Pier</div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.78rem;"><b>🤝 Contribute:</b> Want to help with music, designs, models, or textures? Contact <b>Templav</b> on GitHub. Backend server support for ideas and feedback is coming soon.</div>' +
     '<button id="rg-ok" class="btn green">Got it!</button>';
   openModal(html, (m) => {
     m.querySelector("#rg-close").onclick = closeModal;
@@ -1685,7 +1696,8 @@ function initGround8Controls() {
       '<button id="btn-g8-guide" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">📖 Recipes & Keys</button>' +
       '<button id="btn-g8-waves" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">🌊 Waves: OFF</button>' +
       '<button id="btn-g8-mute" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">🔊 Audio: ON</button>' +
-      '<button id="btn-g8-touch" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">📱 Touch Pad</button>';
+      '<button id="btn-g8-touch" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">📱 Touch Pad</button>'; +
+      '<button id="btn-g8-contrib" class="btn ghost" style="padding:4px 9px;font-size:0.78rem;">🤝 Contribute</button>'
     strip.insertAdjacentElement('afterend', bar);
 
     document.getElementById("btn-g8-charter").onclick = () => openCharterModal();
@@ -1700,7 +1712,8 @@ function initGround8Controls() {
       e.target.textContent = muted ? "🔇 Audio: MUTED" : "🔊 Audio: ON";
       if (muted) { const wb = document.getElementById("btn-g8-waves"); if (wb) { wb.textContent = "🌊 Waves: OFF"; wb.className = "btn ghost"; } }
     };
-    document.getElementById("btn-g8-touch").onclick = () => {
+    document.getElementById("btn-g8-contrib").onclick = () => openContributeModal();
+        document.getElementById("btn-g8-touch").onclick = () => {
       document.getElementById("touch-controls")?.classList.toggle("visible");
     };
   }
