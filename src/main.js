@@ -738,6 +738,7 @@ function switchTab(target) {
   if (activeTab === "market") renderMarketTab();
   if (activeTab === "farm") renderSporeFarmTab();
   if (activeTab === "creator") renderStudioControls();
+  if (activeTab === "readme") renderReadmeTab();
   if (activeTab === "activities") switchActivity(activeAct);
 }
 
@@ -1688,6 +1689,30 @@ function openReferenceGuideModal() {
   });
 }
 
+
+function openCreditsModal() {
+  const html = '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🌟 Credits &amp; Contributors</h2><button class="icon-btn secondary" id="cr-close">✕</button></div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.82rem;"><b>Kibimori / Suncrest Isle</b><br/>• <b>Creator &amp; Lead Dev:</b> Templav (GitHub: <code>github.com/Templav</code>)<br/>• <b>Systems:</b> CivEngine, EconomyEngine, Seaside Bistro, Eco-Farm, Suncrest Downs Derby, Velvet Casino Den, Archivist Wing<br/>• <b>Status:</b> Map layout &amp; open-world critter/pet-herd overhaul queued for next pass.</div>' +
+    '<div class="card" style="margin:8px 0;font-size:0.82rem;">If you want to help with music, designs, models, textures, or playtesting, contact me at <b>github.com/Templav</b>. Backend server support for ideas and feedback is coming soon.</div>' +
+    '<button id="cr-ok" class="btn green">Close</button>';
+  openModal(html, (m) => {
+    m.querySelector("#cr-close").onclick = closeModal;
+    m.querySelector("#cr-ok").onclick = closeModal;
+  });
+}
+
+function renderReadmeTab() {
+  const el = document.getElementById("readme-panel");
+  if (!el) return;
+  el.innerHTML = '<div class="card" style="margin-bottom:10px;">' +
+    '<h3 style="margin-top:0;">📜 Kibimori Read Me</h3>' +
+    '<p style="font-size:0.85rem;color:var(--ink-soft);">If you want to help with music, designs, 3D/2D models, textures, audio, or systems, contact me at <b>github.com/Templav</b>. Backend server support for ideas and proper feedback will be set up soon.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="btn-rm-credits" class="btn gold">🌟 Open Credits Page</button><button id="btn-rm-contrib" class="btn ghost">🤝 Contributor Roles</button></div>' +
+    '</div>' +
+    '<div class="card" style="font-size:0.82rem;"><b>Planned Next Pass (Saved Checkpoint)</b><br/>• Full open-world map alignment &amp; breathing room<br/>• Island critters &amp; villager pets with <i>Roam Freely</i> vs. <i>Follow Owner</i> toggles<br/>• Finalized Customization Studio assets &amp; rig parity</div>';
+  el.querySelector("#btn-rm-credits").onclick = () => openCreditsModal();
+  el.querySelector("#btn-rm-contrib").onclick = () => { if (typeof openContributeModal === "function") openContributeModal(); else openCreditsModal(); };
+}
 function initGround8Controls() {
   const strip = document.getElementById("tab-strip");
   if (strip && !document.getElementById("g8-utility-bar")) {
