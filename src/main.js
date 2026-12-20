@@ -4,7 +4,7 @@ import { CUSTOM_OPTIONS, STYLE_PRESETS, createDefaultCustomization, PlayerAvatar
 import { TECHS, CIVICS, DISTRICTS, GOVERNMENTS, POLICY_CARDS, ISLAND_DECISIONS, DISTRICT_PLOTS, ERAS, createDefaultCivState, CivEngine } from "./modules/civ-progression.js";
 import { COMMODITIES, TRADE_DESTINATIONS, LOCALS_CATALOG, createDefaultEconomyState, EconomyEngine } from "./modules/locals-economy.js";
 import { createDefaultMotives, SimsLifestyleEngine } from "./modules/sims-npc-ai.js";
-import { ECO_SPECIES, createDefaultSporeFarm, SporeFarmEngine } from "./modules/spore-farming.js";
+import { ECO_SPECIES, HEIRLOOM_META, FARM_CRAFT_RECIPES, createDefaultSporeFarm, SporeFarmEngine } from "./modules/spore-farming.js";
 import { LivingIslandEngine } from "./modules/island-world.js";
 import { OvercookedLunchEngine, BISTRO_UPGRADES } from "./modules/overcooked-lunch.js";
 import { CasinoDenController } from "./modules/casino-den.js";
@@ -45,6 +45,7 @@ function createInitialState(mode = "survival") {
     pipRole: "forager",
     pipDiet: { berry: 0, sandwich: 0, chowder: 0, activeTrait: null },
     digSpots: [],
+    tidePools: [],
     woodChops: 0, oreMines: 0, fishCatches: 0, nodes: [],
   };
 }
@@ -72,6 +73,7 @@ class SuncrestGame {
         pipRole: p.pipRole || base.pipRole,
         pipDiet: { ...base.pipDiet, ...(p.pipDiet || {}) },
         digSpots: Array.isArray(p.digSpots) ? p.digSpots : [],
+        tidePools: Array.isArray(p.tidePools) ? p.tidePools : [],
         civ: { ...base.civ, ...(p.civ || {}) },
         economy: { ...base.economy, ...(p.economy || {}) },
         sporeFarm: { ...base.sporeFarm, ...(p.sporeFarm || {}) },
@@ -143,6 +145,29 @@ class SuncrestGame {
       { id: "dig_4", x: 1350, y: 1310, drop: "crystal",   qty: 1, coins: 24, found: false },
     ];
     this.state.digSpots = digPool;
+    const eco = SporeFarmEngine.evaluateEcosystem(this.state.sporeFarm);
+    if (eco.pollinatorSynergy) {
+      this.state.nodes.push({ id: "bush_pollinated", kind: "forage", label: "Pollinated Wildflower Patch", x: 740, y: 845, hp: 2, maxHp: 2, drop: "herb" });
+    }
+    this.state.tidePools = [
+      { id: "tide_1", x: 965,  y: 1358, label: "Tidepool Kelp Bed",   drop: "herb",    qty: 2, coins: 14, found: false },
+      { id: "tide_2", x: 1055, y: 1388, label: "Sandbar Crab Pool",   drop: "fish",    qty: 2, coins: 18, found: false },
+      { id: "tide_3", x: 1125, y: 1345, label: "Sea-Glass Tidepool",  drop: "crystal", qty: 1, coins: 22, found: false },
+    ];
+  }
+
+  forageTidePool(poolId) {
+    const pool = (this.state.tidePools || []).find((p) => p.id === poolId && !p.found);
+    if (!pool) return { ok: false, msg: "Tidepool already gathered today!" };
+    pool.found = true;
+    const isCollector = this.state.pipRole === "collector";
+    const coinGain = Math.round(pool.coins * (isCollector ? 1.2 : 1) + (this.state.workshop?.sea_charm ? 6 : 0));
+    this.state.coins += coinGain;
+    this.state.inventory[pool.drop] = (this.state.inventory[pool.drop] || 0) + pool.qty;
+    this.awardSkill("foraging", 16);
+    this.audio.forage();
+    this.saveLocal();
+    return { ok: true, msg: `Low-Tide Find! +${pool.qty} ${pool.drop} & +🪙${coinGain}` };
   }
 
   setPipRole(roleId) {
@@ -330,7 +355,7 @@ class SuncrestGame {
 
     const tradeRes = EconomyEngine.tickDailyMarket(this.state.economy, this.state.weather, this.seasonName, this.state.civ);
     const civRes = CivEngine.advanceDay(this.state.civ, this.state.economy.loyalty);
-    const farmEco = SporeFarmEngine.tickDay(this.state.sporeFarm, this.state.weather);
+    const farmEco = SporeFarmEngine.tickDay(this.state.sporeFarm, this.state.weather, { hasSprinkler: Boolean(this.state.workshop?.eco_sprinkler) });
     const dailyGold = civRes.yields.gold + tradeRes.routeGold;
     this.state.coins += dailyGold;
 
@@ -593,29 +618,66 @@ function openCottageModal() {
 
 // Spore Eco-Farm UI
 function renderSporeFarmTab() {
-  const farm = game.state.sporeFarm, eco = SporeFarmEngine.evaluateEcosystem(farm);
+  const farm = game.state.sporeFarm, eco = SporeFarmEngine.evaluateEcosystem(farm), inv = game.state.inventory;
+  const hasSprinkler = Boolean(game.state.workshop?.eco_sprinkler);
   const el = document.getElementById("farm-panel");
+  const heirloomBadges = Object.values(HEIRLOOM_META).map((h) =>
+    `<span class="stat-pill" title="${h.desc}">${h.icon} ${h.name}: <b>${inv[h.id] || 0}</b></span>`
+  ).join(" ");
+
   el.innerHTML = `
     <div class="card" style="margin-bottom:10px;">
-      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
-        <div><b>🌍 Terrascore: T${eco.tScore}</b> · ${eco.balanced ? "✅ Food Web Balanced" : "⚠️ Need more Flora!"} · Mutation: ${Math.round(eco.mutChance * 100)}%</div>
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
+        <div>
+          <b>🌍 Terrascore: T${eco.tScore}</b> · ${eco.balanced ? "✅ Food Web Balanced" : "⚠️ Need more Flora!"} · Heirloom Odds: <b>${Math.round(eco.mutChance * 100)}%</b>
+          ${eco.pollinatorSynergy ? " · 🐝 Pollinator Synergy Active!" : ""}
+        </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn ghost" data-tf="water">💧 Cloud Seeder (Moist ${farm.moisture}%)</button>
-          <button class="btn green" data-tf="compost">🌿 Bio-Compost (Fert ${farm.fertility}%)</button>
-          <button class="btn gold" data-tf="sunlamp">☀️ Sun Stabilizer</button>
+          <button class="btn ghost" data-tf="water">💧 Water (+14%)</button>
+          <button class="btn ghost" data-tf="compost">🪴 Compost (+14%)</button>
+          <button class="btn ghost" data-tf="sunlamp">☀️ Sunlamp</button>
+          <button id="btn-farm-windbreak" class="btn ${farm.windbreak ? "ghost" : "gold"}" ${farm.windbreak ? "disabled" : ""}>${farm.windbreak ? "✓ Timber Windbreak Built" : "🪵 Build Windbreak (10w + 🪙40)"}</button>
         </div>
       </div>
-      <div style="font-size:0.8rem; color:var(--ink-soft); margin-top:6px;">Balance Flora (${eco.counts.flora}), Pollinators (${eco.counts.herbivore}), and Guardians (${eco.counts.guardian}) plus Moisture & Fertility to reach T3!</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+        <div>
+          <div style="font-size:0.76rem; font-weight:700; margin-bottom:3px;">💧 Moisture: ${Math.round(farm.moisture)}% ${hasSprinkler ? "(💦 Workshop Sprinkler Auto-Care)" : ""}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, farm.moisture)}%;"></div></div>
+        </div>
+        <div>
+          <div style="font-size:0.76rem; font-weight:700; margin-bottom:3px;">🌿 Fertility: ${Math.round(farm.fertility)}% · Weather: <b>${game.state.weather}</b></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, farm.fertility)}%;"></div></div>
+        </div>
+      </div>
+      <div style="font-size:0.78rem; color:var(--ink-soft);">${farm.lastWeatherNote || "Maintain Moisture & Fertility to unlock T2/T3 Heirloom crops."}</div>
     </div>
+
+    <div class="card" style="margin-bottom:10px;">
+      <div style="font-weight:800; font-size:0.82rem; color:var(--teal-dark); margin-bottom:6px;">✨ Heirloom Harvests & Farm-to-Island Prep</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">${heirloomBadges}</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
+        ${FARM_CRAFT_RECIPES.map((r) => `
+          <div style="background:var(--surface); border:1.5px solid var(--border); border-radius:10px; padding:8px; display:flex; flex-direction:column; justify-content:space-between; gap:6px;">
+            <div>
+              <div style="font-weight:800; font-size:0.82rem;">${r.icon} ${r.name}</div>
+              <div style="font-size:0.74rem; color:var(--ink-soft);">${r.desc}</div>
+            </div>
+            <button class="btn green" data-farm-craft="${r.id}">Prepare</button>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+
     <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;">
       ${farm.slots.map((s) => {
         const sp = s.species ? ECO_SPECIES[s.species] : null;
+        const hm = sp?.heirloom ? HEIRLOOM_META[sp.heirloom] : null;
         return `<div class="card" style="text-align:center; background:${sp ? (s.mutated ? "#fef3c7" : "#e8f3ee") : "#fff"};">
           <div style="font-size:1.8rem;">${sp ? sp.icon : "➕"}</div>
           <div style="font-weight:700; font-size:0.85rem;">${sp ? sp.name : "Empty Biome Slot"}</div>
-          <div style="font-size:0.76rem; color:var(--ink-soft);">${sp ? (sp.role === "flora" ? `Growth: ${s.growth}% ${s.mutated ? "✨MUTATED" : ""}` : `${sp.role.toUpperCase()} Stabilizer`) : "Select species below"}</div>
+          <div style="font-size:0.76rem; color:var(--ink-soft);">${sp ? (sp.role === "flora" ? `Growth: ${s.growth}% ${s.mutated ? `✨${hm ? hm.icon + " HEIRLOOM" : "MUTATED"}` : ""}` : `${sp.role.toUpperCase()} Stabilizer`) : "Select species below"}</div>
           ${sp && sp.role === "flora" && s.growth >= 100
-            ? `<button class="btn green" style="margin-top:6px; width:100%;" data-harv="${s.id}">Harvest!</button>`
+            ? `<button class="btn green" style="margin-top:6px; width:100%;" data-harv="${s.id}">Harvest${s.mutated ? " Heirloom!" : "!"}</button>`
             : `<select data-plant="${s.id}" style="margin-top:6px; width:100%;"><option value="">${sp ? "Replace Species..." : "Introduce Species..."}</option>${Object.values(ECO_SPECIES).map((x) => `<option value="${x.id}" ${x.tier > eco.tScore + 1 && game.state.mode !== "creative" ? "disabled" : ""}>${x.icon} ${x.name} (${x.role} · 🪙${x.cost})</option>`).join("")}</select>`}
         </div>`;
       }).join("")}
@@ -623,6 +685,15 @@ function renderSporeFarmTab() {
   `;
   el.querySelectorAll("button[data-tf]").forEach((b) => { b.onclick = () => { SporeFarmEngine.terraform(farm, b.dataset.tf); audio.forage(); game.saveLocal(); renderSporeFarmTab(); }; });
   el.querySelectorAll("button[data-harv]").forEach((b) => { b.onclick = () => { const r = SporeFarmEngine.harvestSlot(farm, Number(b.dataset.harv), game.state.inventory); audio.fanfare(); game.saveLocal(); toast(r.msg); renderSporeFarmTab(); }; });
+  el.querySelector("#btn-farm-windbreak").onclick = () => { const r = SporeFarmEngine.buildWindbreak(farm, game.state); if (r.ok) audio.fanfare(); game.saveLocal(); toast(r.msg); renderSporeFarmTab(); };
+  el.querySelectorAll("[data-farm-craft]").forEach((b) => {
+    b.onclick = () => {
+      const r = SporeFarmEngine.craftFarmGood(b.dataset.farmCraft, game.state);
+      if (r.ok) { audio.fanfare(); game.saveLocal(); renderBistroPanel(); }
+      toast(r.msg);
+      renderSporeFarmTab();
+    };
+  });
   el.querySelectorAll("select[data-plant]").forEach((sel) => {
     sel.onchange = () => {
       const sp = ECO_SPECIES[sel.value]; if (!sp) return;

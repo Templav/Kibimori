@@ -103,6 +103,11 @@ export class LivingIslandEngine {
     for (const spot of (this.game.state.digSpots || [])) {
       if (!spot.found) list.push({ kind: "dig", id: spot.id, label: `Dig Sparkle Spot (Pip ${this.game.state.pipRole === "forager" ? "🐾!" : "?"})`, x: spot.x, y: spot.y, ref: spot });
     }
+    if (this.isLowTide()) {
+      for (const tp of (this.game.state.tidePools || [])) {
+        if (!tp.found) list.push({ kind: "tidepool", id: tp.id, label: `Gather ${tp.label} (Low Tide!)`, x: tp.x, y: tp.y, ref: tp });
+      }
+    }
     for (const node of this.game.state.nodes) {
       if (node.hp > 0) list.push({ kind: "node", id: node.id, label: `${node.kind === "tree" ? "Chop" : node.kind === "mine" ? "Mine" : "Forage"} ${node.label}`, x: node.x, y: node.y, ref: node });
     }
@@ -124,6 +129,16 @@ export class LivingIslandEngine {
       else if (act === "workshop") this.cb.onOpenWorkshop?.();
       else if (act === "fish") this.startFishing(target);
       else this.cb.onOpenTab?.(act);
+      return;
+    }
+    if (target.kind === "tidepool") {
+      const res = this.game.forageTidePool(target.id);
+      if (!res.ok) { this.cb.onToast?.(res.msg); return; }
+      this.pet.animState = "celebrate"; this.pet.animTimer = 0.8;
+      this.spawnParticles(target.x, target.y, "#38bdf8", 12);
+      this.spawnLootOrbs(target.x, target.y, "#38bdf8", 4);
+      this.addPopup(target.x, target.y - 26, res.msg, "#a5f3fc");
+      this.cb.onToast?.(res.msg);
       return;
     }
     if (target.kind === "dig") {
@@ -204,6 +219,7 @@ export class LivingIslandEngine {
   }
   addPopup(x, y, text, color = "#fff") { this.popups.push({ x, y, text, color, life: 1.5 }); }
   getDayPeriod() { return this.timeOfDay < 12 ? "morning" : this.timeOfDay < 17.5 ? "afternoon" : "evening"; }
+  isLowTide() { return (this.timeOfDay >= 6.0 && this.timeOfDay < 11.5) || (this.timeOfDay >= 17.5 && this.timeOfDay < 20.5); }
 
   step(dt) {
     this.t += dt;
@@ -297,6 +313,22 @@ export class LivingIslandEngine {
 
     // Warm Sand Shore + Lush Storybook Meadow
     ctx.fillStyle = "#ead4a4"; ctx.beginPath(); ctx.roundRect(140, 122, this.world.w - 280, this.world.h - 250, 110); ctx.fill();
+    // Tidepool Sandbar (Low Tide) west of Harbor Pier
+    const lowTide = this.isLowTide();
+    ctx.fillStyle = lowTide ? "#e7cf9a" : "rgba(74, 178, 198, 0.45)";
+    ctx.beginPath(); ctx.ellipse(1045, 1368, lowTide ? 128 : 96, lowTide ? 48 : 34, 0, 0, Math.PI * 2); ctx.fill();
+    if (lowTide) {
+      ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(1045, 1368, 132 + Math.sin(this.t * 2.5) * 3, 52 + Math.sin(this.t * 2.5) * 2, 0, 0, Math.PI * 2); ctx.stroke();
+      for (const tp of (st.tidePools || [])) {
+        if (tp.found) continue;
+        const glow = 0.5 + 0.5 * Math.sin(this.t * 4 + tp.x);
+        ctx.fillStyle = "#0ea5e9"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 18, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(tp.drop === "crystal" ? "💎" : tp.drop === "fish" ? "🦀" : "🐚", tp.x, tp.y - 6 - glow * 4);
+      }
+    }
     ctx.fillStyle = seasonGrass[this.game.seasonName] || "#6aa871";
     ctx.beginPath(); ctx.roundRect(184, 166, this.world.w - 368, this.world.h - 338, 86); ctx.fill();
 
@@ -493,10 +525,41 @@ export class LivingIslandEngine {
     if (this.timeOfDay > 16.8 && this.timeOfDay <= 18.4) { ctx.fillStyle = "rgba(235, 138, 62, 0.14)"; ctx.fillRect(0, 0, cw, ch); }
     else if (darkness > 0.05) { ctx.fillStyle = `rgba(18, 28, 52, ${darkness})`; ctx.fillRect(0, 0, cw, ch); }
 
+    // Dynamic Weather FX (Rainy, Breezy, Starfall)
+    const weather = st.weather || "Sunny";
+    if (weather === "Rainy") {
+      ctx.fillStyle = "rgba(30, 58, 92, 0.14)"; ctx.fillRect(0, 0, cw, ch);
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.55)"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 42; i++) {
+        const rx = ((i * 73 + this.t * 170) % (cw + 80)) - 40;
+        const ry = ((i * 59 + this.t * 520) % (ch + 40)) - 20;
+        ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + 18);
+      }
+      ctx.stroke();
+    } else if (weather === "Breezy") {
+      ctx.strokeStyle = "rgba(255, 253, 240, 0.45)"; ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const wx = ((i * 137 + this.t * 210) % (cw + 140)) - 70;
+        const wy = 40 + ((i * 67) % (ch - 80)) + Math.sin(this.t * 3 + i) * 10;
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 24, wy - 7, wx + 48, wy); ctx.stroke();
+      }
+    } else if (weather === "Starfall") {
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 89 + this.t * 45) % cw);
+        const sy = ((i * 61 + this.t * 70) % ch);
+        const a = 0.35 + 0.55 * Math.abs(Math.sin(this.t * 3 + i));
+        ctx.fillStyle = `rgba(253, 224, 71, ${a})`;
+        ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     const hrs = Math.floor(this.timeOfDay), mins = String(Math.floor((this.timeOfDay % 1) * 60)).padStart(2, "0");
-    ctx.fillStyle = "rgba(24, 34, 38, 0.85)"; ctx.beginPath(); ctx.roundRect(12, 12, 185, 32, 8); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
-    ctx.fillText(`🕒 ${hrs}:${mins} · ${this.getDayPeriod().toUpperCase()}`, 22, 32);
+    const wIcon = weather === "Rainy" ? "🌧️" : weather === "Breezy" ? "🌬️" : weather === "Starfall" ? "🌠" : "☀️";
+    const tideTag = this.isLowTide() ? "🏖️ LOW TIDE" : "🌊 HIGH TIDE";
+    ctx.fillStyle = "rgba(24, 34, 38, 0.86)"; ctx.beginPath(); ctx.roundRect(12, 12, 320, 32, 8); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 11.5px sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(`🕒 ${hrs}:${mins} · ${wIcon} ${weather} · ${tideTag}`, 22, 32);
 
     if (this.nearestTarget) {
       const label = `[E] / Tap: ${this.nearestTarget.label}`;
