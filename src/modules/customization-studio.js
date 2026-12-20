@@ -142,3 +142,30 @@ export class PetRendererV2 {
     ctx.restore();
   }
 }
+
+export const OUTFIT_PERKS = {
+  hat: {
+    sunhat:     { label: "Sunshade",       desc: "-15% midday energy drain",        energySave: 0.15 },
+    headphones: { label: "Lo-Fi Focus",    desc: "+10% skill XP & calm vibes",       xpMult: 1.10 },
+    captain:    { label: "Harbor Command", desc: "+10% fishing & trade gold",       tradeMult: 1.10 },
+    crown:      { label: "Civic Presence", desc: "+15% villager affinity",          bondMult: 1.15 },
+    flowers:    { label: "Meadow Charm",   desc: "+10% forage & farm yields",       forageMult: 1.10 },
+  },
+  backpack: {
+    satchel:    { label: "Field Satchel",  desc: "+10% gathering crit chance",      critBonus: 0.10 },
+    hiking:     { label: "Trail Pack",     desc: "+8% walking speed",               speedMult: 1.08 },
+    bass:       { label: "Stage Rig",      desc: "+15% Bistro tips & morale",       bistroMult: 1.15 },
+    acoustic:   { label: "Busker Case",    desc: "+12% social & fun recovery",      bondMult: 1.12 },
+    cape:       { label: "Story Cloak",    desc: "+10% Era & event prestige",      eventMult: 1.10 },
+  },
+};
+
+export function computeOutfitPerks(playerCfg, transmogFashionOnly = false) {
+  const out = { energySave: 0, xpMult: 1, tradeMult: 1, bondMult: 1, forageMult: 1, critBonus: 0, speedMult: 1, bistroMult: 1, eventMult: 1, activeLabels: [] };
+  if (!playerCfg || transmogFashionOnly) return out;
+  const h = OUTFIT_PERKS.hat[playerCfg.hat];
+  if (h) { out.activeLabels.push(h.label); if (h.energySave) out.energySave += h.energySave; if (h.xpMult) out.xpMult *= h.xpMult; if (h.tradeMult) out.tradeMult *= h.tradeMult; if (h.bondMult) out.bondMult *= h.bondMult; if (h.forageMult) out.forageMult *= h.forageMult; }
+  const b = OUTFIT_PERKS.backpack[playerCfg.backpack];
+  if (b) { out.activeLabels.push(b.label); if (b.critBonus) out.critBonus += b.critBonus; if (b.speedMult) out.speedMult *= b.speedMult; if (b.bistroMult) out.bistroMult *= b.bistroMult; if (b.bondMult) out.bondMult *= b.bondMult; if (b.eventMult) out.eventMult *= b.eventMult; }
+  return out;
+}
