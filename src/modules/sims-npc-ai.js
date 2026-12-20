@@ -113,7 +113,24 @@ export class AdvancedNPCAgent {
     this.x = template.schedule.morning.x; this.y = template.schedule.morning.y;
     this.facing = 1; this.moving = false;
     this.motives = { hunger: 65 + Math.random() * 25, energy: 75 + Math.random() * 20, fun: 65 + Math.random() * 25, social: 60 + Math.random() * 25 };
-    this.goal = { type: "work", x: this.x, y: this.y, timer: 4 + Math.random() * 4, label: `${template.role} duties` }; this.memory = []; this.bubble = ""; this.bubbleTimer = 3 + Math.random() * 5; } remember(text) { this.memory.unshift(text); if (this.memory.length > 6) this.memory.pop(); } chooseNextGoal(period, allNpcs, weather = "Sunny") { const rainBias = weather === "Rainy" ? 28 : 0; const scores = [ { type: "eat",    score: (100 - this.motives.hunger) * 1.25 + (period === "afternoon" ? 18 : 0) + rainBias }, { type: "social", score: (100 - this.motives.social) * 1.1 + (period === "evening" ? 22 : 0) }, { type: "sports", score: (100 - this.motives.fun) * (this.id === "cole" ? 1.4 : 0.85) - rainBias * 0.5 }, { type: "derby",  score: (100 - this.motives.fun) * (this.id === "mira" ? 1.5 : 0.75) - rainBias * 0.4 }, { type: "fish",   score: (100 - this.motives.energy) * 0.9 + (this.id === "marcus" ? 25 : 5) - rainBias * 0.6 }, { type: "work",   score: 44 + Math.random() * 14 }, ].sort((a, b) => b.score - a.score); const pick = scores[0].type; if (pick === "work") { const base = this.schedule[period] \vert{}\vert{} this.schedule.morning; this.goal = { type: "work", x: base.x + (Math.random() - 0.5) * 70, y: base.y + (Math.random() - 0.5) * 70, timer: 6 + Math.random() * 6, label: `${this.role} work` };
+    this.goal = { type: "work", x: this.x, y: this.y, timer: 4 + Math.random() * 4, label: template.role + " duties" };
+    this.memory = []; this.bubble = ""; this.bubbleTimer = 3 + Math.random() * 5;
+  }
+  remember(text) { this.memory.unshift(text); if (this.memory.length > 6) this.memory.pop(); }
+  chooseNextGoal(period, allNpcs, weather = "Sunny") {
+    const rainBias = weather === "Rainy" ? 28 : 0;
+    const scores = [
+      { type: "eat",    score: (100 - this.motives.hunger) * 1.25 + (period === "afternoon" ? 18 : 0) + rainBias },
+      { type: "social", score: (100 - this.motives.social) * 1.1 + (period === "evening" ? 22 : 0) },
+      { type: "sports", score: (100 - this.motives.fun) * (this.id === "cole" ? 1.4 : 0.85) - rainBias * 0.5 },
+      { type: "derby",  score: (100 - this.motives.fun) * (this.id === "mira" ? 1.5 : 0.75) - rainBias * 0.4 },
+      { type: "fish",   score: (100 - this.motives.energy) * 0.9 + (this.id === "marcus" ? 25 : 5) - rainBias * 0.6 },
+      { type: "work",   score: 44 + Math.random() * 14 },
+    ].sort((a, b) => b.score - a.score);
+    const pick = scores[0].type;
+    if (pick === "work") {
+      const base = this.schedule[period] || this.schedule.morning;
+      this.goal = { type: "work", x: base.x + (Math.random() - 0.5) * 70, y: base.y + (Math.random() - 0.5) * 70, timer: 6 + Math.random() * 6, label: this.role + " work" };
       return;
     }
     const spot = ACTIVITY_SPOTS[pick];
