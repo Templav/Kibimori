@@ -39,37 +39,37 @@ export const LOCALS_CATALOG = [
   {
     id: "clara", name: "Mayor Clara", role: "Island Mayor", favGift: "herb",
     avatar: { skinTone: "#f5cba7", hairStyle: "bob", hairColor: "#473123", outfit: "blazer", outfitPrimary: "#23354f", outfitAccent: "#e5a93b", bottoms: "slacks", bottomsColor: "#1e293b", footwear: "loafers", hat: "crown", eyewear: "round", backpack: "none" },
-    schedule: { morning: { x: 1210, y: 615 }, afternoon: { x: 1190, y: 760 }, evening: { x: 1210, y: 630 } },
+    schedule: { morning: { x: 1210, y: 585 }, afternoon: { x: 1320, y: 740 }, evening: { x: 1190, y: 560 } },
     perk: "Guides Civ Council charters, policies, and Era milestones.",
   },
   {
     id: "marcus", name: "Marcus", role: "Harbor Broker", favGift: "fish",
     avatar: { skinTone: "#c68a5c", hairStyle: "sidepart", hairColor: "#1f2228", outfit: "striped", outfitPrimary: "#206a62", outfitAccent: "#f2ebe0", bottoms: "chinos", bottomsColor: "#334155", footwear: "boots", hat: "captain", eyewear: "none", backpack: "satchel" },
-    schedule: { morning: { x: 1320, y: 1220 }, afternoon: { x: 1330, y: 840 }, evening: { x: 1290, y: 1240 } },
+    schedule: { morning: { x: 1460, y: 1250 }, afternoon: { x: 1560, y: 1040 }, evening: { x: 1380, y: 1340 } },
     perk: "Runs the Commodities Exchange & Harbor Trade Routes.",
   },
   {
     id: "tessa", name: "Tessa", role: "Crystal Engineer", favGift: "copperOre",
     avatar: { skinTone: "#fde5cf", hairStyle: "ponytail", hairColor: "#a43832", outfit: "overalls", outfitPrimary: "#4b5563", outfitAccent: "#e5a93b", bottoms: "cargo", bottomsColor: "#374151", footwear: "boots", hat: "headphones", eyewear: "none", backpack: "hiking" },
-    schedule: { morning: { x: 1790, y: 620 }, afternoon: { x: 1720, y: 740 }, evening: { x: 1380, y: 770 } },
+    schedule: { morning: { x: 1960, y: 560 }, afternoon: { x: 1840, y: 690 }, evening: { x: 1540, y: 740 } },
     perk: "Upgrades tools, studies Crystal veins & tracks Science Eurekas.",
   },
   {
     id: "bruno", name: "Chef Bruno", role: "Bistro Chef", favGift: "berry",
     avatar: { skinTone: "#e3ae82", hairStyle: "crop", hairColor: "#473123", outfit: "cardigan", outfitPrimary: "#b84a39", outfitAccent: "#fff8eb", bottoms: "chinos", bottomsColor: "#2b3440", footwear: "loafers", hat: "beret", eyewear: "none", backpack: "none" },
-    schedule: { morning: { x: 910, y: 680 }, afternoon: { x: 940, y: 740 }, evening: { x: 900, y: 690 } },
+    schedule: { morning: { x: 1030, y: 860 }, afternoon: { x: 1090, y: 920 }, evening: { x: 960, y: 950 } },
     perk: "Runs the Seaside Bistro kitchen & shares coastal recipes.",
   },
   {
     id: "cole", name: "Coach Cole", role: "Club Director", favGift: "sandwich",
     avatar: { skinTone: "#9b643e", hairStyle: "quiff", hairColor: "#1f2228", outfit: "varsity", outfitPrimary: "#206a62", outfitAccent: "#e5a93b", bottoms: "joggers", bottomsColor: "#1e293b", footwear: "hightops", hat: "cap", eyewear: "shades", backpack: "none" },
-    schedule: { morning: { x: 1760, y: 1020 }, afternoon: { x: 1840, y: 1040 }, evening: { x: 1320, y: 760 } },
+    schedule: { morning: { x: 2120, y: 980 }, afternoon: { x: 2220, y: 1060 }, evening: { x: 1420, y: 760 } },
     perk: "Oversees the Sports Club renovations (Futsal, Pool & Golf coming soon).",
   },
   {
     id: "mira", name: "Mira", role: "Derby Scout", favGift: "chowder",
     avatar: { skinTone: "#f5cba7", hairStyle: "wavy", hairColor: "#6b5578", outfit: "denim", outfitPrimary: "#3b6ea5", outfitAccent: "#f2ebe0", bottoms: "skirt", bottomsColor: "#23354f", footwear: "boots", hat: "sunhat", eyewear: "none", backpack: "acoustic" },
-    schedule: { morning: { x: 520, y: 1120 }, afternoon: { x: 640, y: 1120 }, evening: { x: 1100, y: 800 } },
+    schedule: { morning: { x: 560, y: 1160 }, afternoon: { x: 700, y: 1240 }, evening: { x: 1220, y: 770 } },
     perk: "Tracks turf conditions, horse form & Derby paddock forecasts.",
   },
 ];

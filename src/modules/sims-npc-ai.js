@@ -99,12 +99,13 @@ export class SimsLifestyleEngine {
 }
 
 const ACTIVITY_SPOTS = {
-  eat:    { x: 895,  y: 745,  label: "Grabbing chowder at the Bistro", restore: { hunger: 45, fun: 8 } },
-  social: { x: 1200, y: 760,  label: "Chatting on Town Plaza",         restore: { social: 42, fun: 15 } },
-  fish:   { x: 1210, y: 1335, label: "Watching the harbor tide",       restore: { fun: 32, comfort: 20 } },
-  sports: { x: 1735, y: 1015, label: "Checking the Club renovations",  restore: { fun: 40, social: 15 } },
-  derby:  { x: 560,  y: 1120, label: "Scouting Derby runners",         restore: { fun: 35 } },
+  eat:    { x: 990,  y: 920,  label: "Grabbing chowder at the Bistro", restore: { hunger: 45, fun: 8 } },
+  social: { x: 1320, y: 730,  label: "Chatting on Town Plaza",         restore: { social: 42, fun: 15 } },
+  fish:   { x: 1320, y: 1430, label: "Watching the harbor tide",       restore: { fun: 32, comfort: 20 } },
+  sports: { x: 2140, y: 1010, label: "Checking the Club renovations",  restore: { fun: 40, social: 15 } },
+  derby:  { x: 600,  y: 1310, label: "Scouting Derby runners",         restore: { fun: 35 } },
   work:   null,
+
 };
 
 export class AdvancedNPCAgent {

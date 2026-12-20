@@ -58,7 +58,9 @@ class SuncrestGame {
   constructor(audio, onRenderUI) {
     this.audio = audio; this.onRenderUI = onRenderUI;
     this.state = this.loadLocal();
-    if (!this.state.nodes?.length) this.spawnDailyNodes();
+    /* MIGRATE_2640 */
+if (this.state.mapScale !== "2640x1760") { this.state.mapScale = "2640x1760"; this.spawnDailyNodes(); }
+if (!this.state.nodes?.length) this.spawnDailyNodes();
     this._uiTick = 0;
   }
 
@@ -138,30 +140,30 @@ class SuncrestGame {
   spawnDailyNodes() {
     const deep = Boolean(this.state.civ.unlockedTechs.mining_tech);
     this.state.nodes = [
-      { id: "tree_1", kind: "tree", label: "Oak Tree", x: 350, y: 360, hp: 4, maxHp: 4, drop: "wood" },
-      { id: "tree_2", kind: "tree", label: "Cedar Tree", x: 520, y: 510, hp: 5, maxHp: 5, drop: "wood" },
-      { id: "tree_3", kind: "tree", label: "Pine Tree", x: 380, y: 650, hp: 4, maxHp: 4, drop: "wood" },
-      { id: "bush_1", kind: "forage", label: "Berry Bush", x: 640, y: 660, hp: 2, maxHp: 2, drop: "berry" },
-      { id: "bush_2", kind: "forage", label: "Herb Patch", x: 930, y: 390, hp: 2, maxHp: 2, drop: "herb" },
-      { id: "ore_1", kind: "mine", label: "Copper Vein", x: 1680, y: 360, hp: 5, maxHp: 5, drop: "copperOre" },
-      { id: "ore_2", kind: "mine", label: deep ? "Crystal Vein" : "Granite Vein", x: 1820, y: 340, hp: deep ? 6 : 4, maxHp: deep ? 6 : 4, drop: deep ? "crystal" : "stone" },
-      { id: "ore_3", kind: "mine", label: deep ? "Iron Vein" : "Stone Outcrop", x: 1640, y: 550, hp: 5, maxHp: 5, drop: deep ? "ironOre" : "stone" },
+      { id: "tree_1", kind: "tree", label: "Oak Tree", x: 340, y: 360, hp: 4, maxHp: 4, drop: "wood" },
+      { id: "tree_2", kind: "tree", label: "Cedar Tree", x: 520, y: 540, hp: 5, maxHp: 5, drop: "wood" },
+      { id: "tree_3", kind: "tree", label: "Pine Tree", x: 360, y: 710, hp: 4, maxHp: 4, drop: "wood" },
+      { id: "bush_1", kind: "forage", label: "Berry Bush", x: 740, y: 730, hp: 2, maxHp: 2, drop: "berry" },
+      { id: "bush_2", kind: "forage", label: "Herb Patch", x: 960, y: 420, hp: 2, maxHp: 2, drop: "herb" },
+      { id: "ore_1", kind: "mine", label: "Copper Vein", x: 1960, y: 320, hp: 5, maxHp: 5, drop: "copperOre" },
+      { id: "ore_2", kind: "mine", label: deep ? "Crystal Vein" : "Granite Vein", x: 2240, y: 300, hp: deep ? 6 : 4, maxHp: deep ? 6 : 4, drop: deep ? "crystal" : "stone" },
+      { id: "ore_3", kind: "mine", label: deep ? "Iron Vein" : "Stone Outcrop", x: 2040, y: 560, hp: 5, maxHp: 5, drop: deep ? "ironOre" : "stone" },
     ];
     const digPool = [
-      { id: "dig_1", x: 470,  y: 890,  drop: "berry",     qty: 2, coins: 14, found: false },
-      { id: "dig_2", x: 1060, y: 1240, drop: "copperOre", qty: 2, coins: 18, found: false },
-      { id: "dig_3", x: 1460, y: 690,  drop: "herb",      qty: 2, coins: 15, found: false },
-      { id: "dig_4", x: 1350, y: 1310, drop: "crystal",   qty: 1, coins: 24, found: false },
+      { id: "dig_1", x: 470,  y: 1020, drop: "berry",     qty: 2, coins: 14, found: false },
+      { id: "dig_2", x: 1180, y: 1320, drop: "copperOre", qty: 2, coins: 18, found: false },
+      { id: "dig_3", x: 1680, y: 550,  drop: "herb",      qty: 2, coins: 15, found: false },
+      { id: "dig_4", x: 1520, y: 1360, drop: "crystal",   qty: 1, coins: 24, found: false },
     ];
     this.state.digSpots = digPool;
     const eco = SporeFarmEngine.evaluateEcosystem(this.state.sporeFarm);
     if (eco.pollinatorSynergy) {
-      this.state.nodes.push({ id: "bush_pollinated", kind: "forage", label: "Pollinated Wildflower Patch", x: 740, y: 845, hp: 2, maxHp: 2, drop: "herb" });
+      this.state.nodes.push({ id: "bush_pollinated", kind: "forage", label: "Pollinated Wildflower Patch", x: 760, y: 920, hp: 2, maxHp: 2, drop: "herb" });
     }
     this.state.tidePools = [
-      { id: "tide_1", x: 965,  y: 1358, label: "Tidepool Kelp Bed",   drop: "herb",    qty: 2, coins: 14, found: false },
-      { id: "tide_2", x: 1055, y: 1388, label: "Sandbar Crab Pool",   drop: "fish",    qty: 2, coins: 18, found: false },
-      { id: "tide_3", x: 1125, y: 1345, label: "Sea-Glass Tidepool",  drop: "crystal", qty: 1, coins: 22, found: false },
+      { id: "tide_1", x: 1075, y: 1530, label: "Tidepool Kelp Bed",  drop: "herb",    qty: 2, coins: 14, found: false },
+      { id: "tide_2", x: 1155, y: 1565, label: "Sandbar Crab Pool",  drop: "fish",    qty: 2, coins: 18, found: false },
+      { id: "tide_3", x: 1225, y: 1520, label: "Sea-Glass Tidepool", drop: "crystal", qty: 1, coins: 22, found: false },
     ];
   }
 
@@ -490,8 +492,8 @@ class SuncrestGame {
     const morningNotes = [];
     if (lh.tradeBuffActive) {
       lh.salvageSpots = [
-        { id: "salv_1", x: 1410, y: 1352, label: "Washed-Up Timber Crate", drop: "wood",      qty: 4, coins: 22, found: false },
-        { id: "salv_2", x: 1525, y: 1340, label: "Harbor Salvage Chest",   drop: "copperOre", qty: 2, coins: 30, found: false },
+        { id: "salv_1", x: 1620, y: 1515, label: "Washed-Up Timber Crate", drop: "wood",      qty: 4, coins: 22, found: false },
+        { id: "salv_2", x: 1785, y: 1500, label: "Harbor Salvage Chest",   drop: "copperOre", qty: 2, coins: 30, found: false },
       ];
       morningNotes.push("🗼 Lighthouse +15% Trade & 2 Beach Salvage crates washed ashore!");
     } else {

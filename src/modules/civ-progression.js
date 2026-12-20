@@ -94,12 +94,13 @@ export const ISLAND_DECISIONS = [
 ];
 
 export const DISTRICT_PLOTS = [
-  { id: "plot_north",   x: 1080, y: 420,  label: "Pine Ridge Plot",       features: ["forest", "mountain"] },
-  { id: "plot_plaza_w", x: 960,  y: 780,  label: "West Plaza Plot",       features: ["plaza", "forest"] },
-  { id: "plot_plaza_e", x: 1460, y: 780,  label: "East Plaza Plot",       features: ["plaza", "sports"] },
-  { id: "plot_mines",   x: 1840, y: 510,  label: "Crystal Terrace Plot",  features: ["mountain"] },
-  { id: "plot_harbor",  x: 1120, y: 1290, label: "Harbor Cove Plot",      features: ["coast", "plaza"] },
-  { id: "plot_seaside", x: 1580, y: 1280, label: "Seaside Promenade Plot",features: ["coast", "sports"] },
+  { id: "plot_north",   x: 1180, y: 290,  label: "Pine Ridge Plot",        features: ["forest", "mountain"] },
+  { id: "plot_plaza_w", x: 1020, y: 690,  label: "West Plaza Plot",        features: ["plaza", "forest"] },
+  { id: "plot_plaza_e", x: 1620, y: 690,  label: "East Plaza Plot",        features: ["plaza", "sports"] },
+  { id: "plot_mines",   x: 2140, y: 420,  label: "Crystal Terrace Plot",   features: ["mountain"] },
+  { id: "plot_harbor",  x: 1140, y: 1440, label: "Harbor Cove Plot",       features: ["coast", "plaza"] },
+  { id: "plot_seaside", x: 1760, y: 1380, label: "Seaside Promenade Plot", features: ["coast", "sports"] },
+
 ];
 
 export function createDefaultCivState() {

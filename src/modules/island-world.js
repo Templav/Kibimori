@@ -21,7 +21,7 @@ export const LANDMARKS = [
   { id: "golf",       label: "Golf (Planned)",  x: 2260, y: 1220, w: 155, h: 96,  action: "golf",       icon: "⛳", planned: true },
 ];
 // Hidden Aquatic Update Easter Egg off the tip of the Harbor Pier
-const AQUATIC_EGG = { id: "aquatic_egg", x: 1210, y: 1448, label: "Strange Bubbling Brass Bell (?)" };
+const AQUATIC_EGG = { id: "aquatic_egg", x: 1320, y: 1580, label: "Strange Bubbling Brass Bell (?)" };
 
 export class LivingIslandEngine {
   constructor(canvas, game, callbacks) {
@@ -270,8 +270,8 @@ export class LivingIslandEngine {
       else { this.player.vx = 0; this.player.vy = 0; this.player.moving = false; this.player.tx = null; if (this.pendingAutoInteract) { const tgt = this.pendingAutoInteract; this.pendingAutoInteract = null; this.interactWith(tgt); } }
     } else { this.player.vx *= 0.7; this.player.vy *= 0.7; this.player.moving = false; }
 
-    this.player.x = Math.max(190, Math.min(this.world.w - 190, this.player.x + this.player.vx * dt));
-    this.player.y = Math.max(175, Math.min(this.world.h - 85, this.player.y + this.player.vy * dt));
+    this.player.x = Math.max(210, Math.min(this.world.w - 210, this.player.x + this.player.vx * dt));
+    this.player.y = Math.max(200, Math.min(this.world.h - 140, this.player.y + this.player.vy * dt));
 
     this.game.tickMotives(dt, this.player.moving ? "walk" : "idle");
 
@@ -336,10 +336,10 @@ export class LivingIslandEngine {
     // Tidepool Sandbar (Low Tide) west of Harbor Pier
     const lowTide = this.isLowTide();
     ctx.fillStyle = lowTide ? "#e7cf9a" : "rgba(74, 178, 198, 0.45)";
-    ctx.beginPath(); ctx.ellipse(1045, 1368, lowTide ? 128 : 96, lowTide ? 48 : 34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(1150, 1540, lowTide ? 128 : 96, lowTide ? 48 : 34, 0, 0, Math.PI * 2); ctx.fill();
     if (lowTide) {
       ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(1045, 1368, 132 + Math.sin(this.t * 2.5) * 3, 52 + Math.sin(this.t * 2.5) * 2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(1150, 1540, 132 + Math.sin(this.t * 2.5) * 3, 52 + Math.sin(this.t * 2.5) * 2, 0, 0, Math.PI * 2); ctx.stroke();
       for (const tp of (st.tidePools || [])) {
         if (tp.found) continue;
         const glow = 0.5 + 0.5 * Math.sin(this.t * 4 + tp.x);
@@ -358,28 +358,26 @@ export class LivingIslandEngine {
     }
 
     // Crystal Foothills & Whispering Grove
-    ctx.fillStyle = "#6a747f"; ctx.beginPath(); ctx.roundRect(1540, 200, 440, 490, 64); ctx.fill();
-    ctx.fillStyle = "rgba(28, 76, 46, 0.24)"; ctx.beginPath(); ctx.roundRect(230, 210, 490, 520, 72); ctx.fill();
+    ctx.fillStyle = "#6a747f"; ctx.beginPath(); ctx.roundRect(1880, 220, 520, 520, 68); ctx.fill();
+    ctx.fillStyle = "rgba(28, 76, 46, 0.24)"; ctx.beginPath(); ctx.roundRect(230, 230, 560, 590, 76); ctx.fill();
 
     // Pathways with soft border
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     const drawPaths = (col, width) => {
       ctx.strokeStyle = col; ctx.lineWidth = width;
       ctx.beginPath();
-      ctx.moveTo(760, 560); ctx.lineTo(1200, 740); ctx.lineTo(1200, 580);
-      ctx.moveTo(1200, 740); ctx.lineTo(1240, 1340);
-      ctx.moveTo(1200, 740); ctx.lineTo(1800, 1020);
-      ctx.moveTo(1200, 740); ctx.lineTo(560, 1080);
-      ctx.moveTo(920, 1165); ctx.lineTo(1210, 1140);
+      ctx.moveTo(680, 566); ctx.lineTo(1320, 740); ctx.lineTo(1180, 519);
+      ctx.moveTo(1320, 740); ctx.lineTo(1320, 1460);
+      ctx.moveTo(1320, 740); ctx.lineTo(2140, 1010);
+      ctx.moveTo(1320, 740); ctx.lineTo(560, 1250);
+      ctx.moveTo(960, 1280); ctx.lineTo(1560, 1160);
+      ctx.moveTo(1320, 740); ctx.lineTo(1860, 553);
       ctx.stroke();
     };
-    drawPaths("rgba(45, 58, 52, 0.22)", 48);
-    drawPaths(pathCols[isl.pathStyle] || "#c8c2b6", 40);
-
     // Central Town Plaza & Island Flag
     ctx.fillStyle = "#e3d9c6"; ctx.strokeStyle = "#9e907a"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(1200, 740, 114, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "#4b3e35"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1200, 740); ctx.lineTo(1200, 666); ctx.stroke();
+    ctx.beginPath(); ctx.arc(1320, 740, 114, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#4b3e35"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1320, 740); ctx.lineTo(1320, 666); ctx.stroke();
     ctx.fillStyle = isl.flagPrimary; ctx.fillRect(1202, 668, 44, 26);
     ctx.fillStyle = isl.flagAccent; ctx.fillRect(1202, 678, 44, 6);
     ctx.fillStyle = "#1e292b"; ctx.font = "bold 12px Georgia, serif"; ctx.textAlign = "center"; ctx.fillText(isl.name, 1200, 770);
@@ -407,9 +405,9 @@ export class LivingIslandEngine {
 
     // Timber Harbor Pier
     ctx.fillStyle = "#8a5c38"; ctx.strokeStyle = "#3f2816"; ctx.lineWidth = 3;
-    ctx.fillRect(1165, 1300, 90, 134); ctx.strokeRect(1165, 1300, 90, 134);
+    ctx.fillRect(1275, 1426, 90, 134); ctx.strokeRect(1275, 1426, 90, 134);
     ctx.strokeStyle = "rgba(50,30,15,0.4)"; ctx.lineWidth = 2;
-    for (let py = 1316; py < 1430; py += 16) { ctx.beginPath(); ctx.moveTo(1168, py); ctx.lineTo(1252, py); ctx.stroke(); }
+    for (let py = 1436; py < 1552; py += 16) { ctx.beginPath(); ctx.moveTo(1278, py); ctx.lineTo(1362, py); ctx.stroke(); }
 
     // HIDDEN AQUATIC EASTER EGG: Shimmering Bubbles + Submerged Brass Diving Bell off the Pier!
     const bobEgg = Math.sin(this.t * 3) * 3;
