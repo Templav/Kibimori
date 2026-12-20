@@ -1,8 +1,6 @@
-# Progress
+﻿# Progress Log
 
-- [x] Core management, economy, crafting, Derby, Casino, and Archivist loops
-- [x] ES module syntax smoke-check (`scripts/smoke-check.mjs`)
-- [x] Read Me tab, Credits page, and contributor/backend notice
-- [ ] Full `2640x1760` map overhaul from one shared layout table
-- [ ] Island critters & villager pets (Roam Freely / Follow Owner)
-- [ ] Final Customization Studio models, textures, and rig parity
+- **2026-12-19 (Morning):** Resolved `git rebase` conflict on `README.md`, exited detached HEAD back onto `main`, and verified `origin/main` is at `2207101`.
+- **Client Build:** `index.html`, `src/main.js`, `src/styles/kibimori.css`, and `src/modules/*.js` active on `main`.
+- **Documentation:** Handover notes in `docs/HANDOVER.md`; changelog and progress logs consolidated under `logs/`.
+- **Deferred:** Turso (`kibimori-prod`) + Render `server/` multiplayer wiring, plus playable unlocks for Futsal 5v5, 8-Ball Pool, and Putt Party Golf.

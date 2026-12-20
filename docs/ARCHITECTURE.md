@@ -1,7 +1,19 @@
-# Architecture
+# Kibimori — Architecture Overview
 
-- **Entry & UI:** `index.html` and `src/main.js` manage tab switching, modals, save migration (`suncrest_isle_v5`), studio controls, and the Read Me / Credits views.
-- **World & AI:** `src/modules/island-world.js` handles Canvas rendering, camera clamping, and interaction prompts; `src/modules/sims-npc-ai.js` drives NPC schedules and activity spots.
-- **Progression & Economy:** `src/modules/civ-progression.js` and `src/modules/locals-economy.js` cover eras, districts, policy cards, market supply pressure, cargo contracts, and barge rotations.
-- **Customization & Audio:** `src/modules/customization-studio.js`, `src/modules/rig-draw-studio.js`, and `src/modules/core-pet-ux.js` handle avatars, rigs, perks, SFX, and procedural wave ambience.
-- **Verification:** `scripts/smoke-check.mjs` syntax-checks every ES module under `src/` using Node `--check`.
+## Key Directories
+
+- `index.html` — Full-bleed canvas, top/bottom HUD, slide-over drawer, modals, and mode overlays.
+- `css/` — `tokens.css`, `layout.css`, `overlays.css`, and `styles.css`.
+- `js/core/` — EventBus, RNG, real-time clock + sleep consensus, camera, audio, settings/keybinds, and save v4 state.
+- `js/map/` — 2400x1600 zones, grid, 13 scene definitions, zone pet filtering, and Back/Forward navigator.
+- `js/progression/` — 8-skill levelling, class tree (complements, soft conflicts, passive study, mentor buffs), and Community Build Board.
+- `js/rig/` — Freeform custom-joint skeleton editor, silhouette auto-rigger, and hierarchical renderer.
+- `js/race/`, `js/combat/`, `js/sports/`, `js/casino/` — Derby racing/cheering, Friendly Fighter Dojo, Sports & Crown Gauntlet, and Starlight Casino.
+- `js/economy/`, `js/food/`, `js/jobs/`, `js/social/`, `js/world/`, `js/ui/`, `js/assets/` — Inventory, marketplace, auction house, shifts, wandering AI, gathering/kitchen/apartments, UI panels/modals, and manifest loader.
+- `scripts/smoke-check.mjs` — Module syntax, import/export, DOM ID, and HTTP check.
+
+## Persistence & Anti-Exploit
+
+- `localStorage` stores save state (`kibimori_save_v4`), settings (`kibimori_settings_v1`), and feedback (`kibimori_feedback_v1`).
+- `IndexedDB` (`kibimori_rigs_db`) stores custom-drawn skeletal rigs.
+- Challenge and Casino modes enforce entry fees, cooldowns, skill-scaled bet caps, and daily wager/profit caps.
